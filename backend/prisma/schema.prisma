@@ -1,0 +1,625 @@
+// Esquema de persistencia de SATADE (Prisma 7 + PostgreSQL).
+//
+// Convenciones:
+// - Modelos y campos en espanol (camelCase); tablas y columnas en snake_case.
+// - Identificadores enteros autoincrementales: el frontend usa `id: number`.
+// - Ningun registro historico se elimina en cascada: todas las relaciones usan
+//   `onDelete: Restrict`. Las entidades principales se desactivan (`activo`).
+// - Valores calculados (promedio, % de asistencia, nivel de riesgo actual,
+//   iniciales del usuario, edad) NO se almacenan: se derivan de sus fuentes.
+// - Restricciones CHECK: se definen en SQL dentro de las migraciones
+//   (Prisma no las representa en el esquema). Ver prisma/migrations/*/migration.sql.
+// - La conexion se configura en prisma.config.ts (Prisma 7 no admite `url` aqui).
+
+generator client {
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  moduleFormat           = "esm"
+  runtime                = "nodejs"
+  importFileExtension    = "js"
+  generatedFileExtension = "ts"
+  previewFeatures        = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─────────────────────────────── Enumeraciones ───────────────────────────────
+
+enum Rol {
+  ADMINISTRADOR
+  COORDINADOR
+  TUTOR
+
+  @@map("rol")
+}
+
+/// Niveles que muestra el frontend: 'bajo' | 'medio' | 'alto'.
+enum NivelRiesgo {
+  BAJO
+  MEDIO
+  ALTO
+
+  @@map("nivel_riesgo")
+}
+
+/// Ciclo de vida de un periodo. Transiciones: PLANIFICADO -> EN_CURSO -> FINALIZADO;
+/// PLANIFICADO o EN_CURSO -> CANCELADO. FINALIZADO y CANCELADO son definitivos (trigger en BD).
+enum EstadoPeriodo {
+  PLANIFICADO
+  EN_CURSO
+  FINALIZADO
+  CANCELADO
+
+  @@map("estado_periodo")
+}
+
+/// INSCRITA (periodo planificado) -> CURSANDO -> APROBADA | REPROBADA; BAJA desde
+/// INSCRITA o CURSANDO. Otros cambios solo como correccion administrativa.
+enum EstadoInscripcion {
+  INSCRITA
+  CURSANDO
+  APROBADA
+  REPROBADA
+  BAJA
+
+  @@map("estado_inscripcion")
+}
+
+/// La evaluacion se identifica por (tipo, numero): p. ej. PARCIAL 1, PARCIAL 2,
+/// PROYECTO 1. No se asume un numero fijo de parciales.
+enum TipoCalificacion {
+  PARCIAL
+  FINAL
+  EXTRAORDINARIO
+  PROYECTO
+  PRACTICA
+  OTRA
+
+  @@map("tipo_calificacion")
+}
+
+enum EstadoAsistencia {
+  PRESENTE
+  AUSENTE
+  RETARDO
+  JUSTIFICADA
+
+  @@map("estado_asistencia")
+}
+
+/// AUTOMATICA: generada por el motor de riesgo (exige evaluacion).
+/// MANUAL: registrada por un usuario (exige registrador y fuente de deteccion).
+enum OrigenAlerta {
+  AUTOMATICA
+  MANUAL
+
+  @@map("origen_alerta")
+}
+
+enum EstadoAlerta {
+  ABIERTA
+  EN_SEGUIMIENTO
+  CERRADA
+  DESCARTADA
+
+  @@map("estado_alerta")
+}
+
+/// El estado es independiente del resultado: solo una intervencion REALIZADA
+/// puede tener resultado (CHECK en BD), y nunca se asigna uno por defecto.
+enum EstadoIntervencion {
+  PROGRAMADA
+  EN_PROCESO
+  REALIZADA
+  CANCELADA
+
+  @@map("estado_intervencion")
+}
+
+enum ResultadoIntervencion {
+  MEJORO
+  SIN_CAMBIOS
+  EMPEORO
+  NO_DETERMINADO
+
+  @@map("resultado_intervencion")
+}
+
+// ──────────────────────────────── Usuarios ───────────────────────────────────
+
+model Usuario {
+  id                         Int       @id @default(autoincrement())
+  nombre                     String    @db.VarChar(150)
+  /// Siempre en minusculas (CHECK en BD); unico.
+  correo                     String    @unique @db.VarChar(254)
+  passwordHash               String    @map("password_hash") @db.VarChar(255)
+  rol                        Rol
+  activo                     Boolean   @default(true)
+  /// Ultimo cambio de contrasena. Los tokens emitidos antes de esta fecha se
+  /// rechazan. NULL: la contrasena nunca se ha establecido o cambiado.
+  credencialesActualizadasEn DateTime? @map("credenciales_actualizadas_en") @db.Timestamptz(6)
+  creadoEn                   DateTime  @default(now()) @map("creado_en") @db.Timestamptz(6)
+  actualizadoEn              DateTime  @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(6)
+
+  estudiantesTutorados      Estudiante[]                 @relation("TutorActual")
+  asignacionesComoTutor     AsignacionTutor[]            @relation("AsignacionTutor")
+  asignacionesRealizadas    AsignacionTutor[]            @relation("AsignacionRealizadaPor")
+  calificacionesRegistradas Calificacion[]
+  asistenciasRegistradas    Asistencia[]
+  versionesReglasCreadas    VersionReglasRiesgo[]
+  cambiosEstadoAlerta       HistorialEstadoAlerta[]
+  alertasRegistradas        Alerta[]
+  cambiosEstadoPeriodo      HistorialEstadoPeriodo[]
+  cambiosEstadoInscripcion  HistorialEstadoInscripcion[]
+  cambiosCalificacion       HistorialCalificacion[]
+  cambiosAsistencia         HistorialAsistencia[]
+  intervencionesResponsable Intervencion[]               @relation("IntervencionResponsable")
+  intervencionesRegistradas Intervencion[]               @relation("IntervencionRegistradaPor")
+  seguimientosRegistrados   SeguimientoIntervencion[]
+
+  @@index([rol, activo])
+  @@map("usuarios")
+}
+
+// ─────────────────────────────── Estudiantes ─────────────────────────────────
+
+model Carrera {
+  id            Int      @id @default(autoincrement())
+  nombre        String   @unique @db.VarChar(150)
+  activo        Boolean  @default(true)
+  creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(6)
+  actualizadoEn DateTime @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(6)
+
+  estudiantes Estudiante[]
+  materias    Materia[]
+
+  @@map("carreras")
+}
+
+model Estudiante {
+  id                  Int       @id @default(autoincrement())
+  matricula           String    @unique @db.VarChar(20)
+  /// Nombre completo, como lo captura el formulario del frontend.
+  nombre              String    @db.VarChar(150)
+  carreraId           Int       @map("carrera_id")
+  grupo               String    @db.VarChar(20)
+  /// Tutor vigente. Debe coincidir con la asignacion abierta en `asignaciones_tutor`
+  /// (se mantiene en la misma transaccion que la asignacion).
+  tutorId             Int?      @map("tutor_id")
+  // Campos opcionales que el perfil del estudiante muestra hoy con datos fijos.
+  correoInstitucional String?   @unique @map("correo_institucional") @db.VarChar(254)
+  telefono            String?   @db.VarChar(20)
+  fechaNacimiento     DateTime? @map("fecha_nacimiento") @db.Date
+  semestreActual      Int?      @map("semestre_actual") @db.SmallInt
+  fotoUrl             String?   @map("foto_url") @db.VarChar(500)
+  activo              Boolean   @default(true)
+  creadoEn            DateTime  @default(now()) @map("creado_en") @db.Timestamptz(6)
+  actualizadoEn       DateTime  @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(6)
+
+  carrera        Carrera            @relation(fields: [carreraId], references: [id], onDelete: Restrict)
+  tutor          Usuario?           @relation("TutorActual", fields: [tutorId], references: [id], onDelete: Restrict)
+  asignaciones   AsignacionTutor[]
+  inscripciones  Inscripcion[]
+  evaluaciones   EvaluacionRiesgo[]
+  alertas        Alerta[]
+  intervenciones Intervencion[]
+
+  @@index([carreraId, grupo])
+  @@index([tutorId])
+  @@index([activo])
+  @@map("estudiantes")
+}
+
+/// Historial de asignaciones estudiante-tutor. La asignacion vigente es la
+/// que tiene `fechaFin = null`; solo puede haber una por estudiante.
+model AsignacionTutor {
+  id            Int       @id @default(autoincrement())
+  estudianteId  Int       @map("estudiante_id")
+  tutorId       Int       @map("tutor_id")
+  asignadoPorId Int       @map("asignado_por_id")
+  fechaInicio   DateTime  @default(now()) @map("fecha_inicio") @db.Timestamptz(6)
+  fechaFin      DateTime? @map("fecha_fin") @db.Timestamptz(6)
+  motivo        String?   @db.VarChar(500)
+
+  estudiante  Estudiante @relation(fields: [estudianteId], references: [id], onDelete: Restrict)
+  tutor       Usuario    @relation("AsignacionTutor", fields: [tutorId], references: [id], onDelete: Restrict)
+  asignadoPor Usuario    @relation("AsignacionRealizadaPor", fields: [asignadoPorId], references: [id], onDelete: Restrict)
+
+  @@unique([estudianteId], where: { fechaFin: null }, map: "asignaciones_tutor_vigente_key")
+  @@index([estudianteId, fechaInicio(sort: Desc)])
+  @@index([tutorId, fechaFin])
+  @@index([asignadoPorId])
+  @@map("asignaciones_tutor")
+}
+
+// ──────────────────────────── Informacion academica ──────────────────────────
+
+model PeriodoAcademico {
+  id            Int           @id @default(autoincrement())
+  /// Ej. "2026-1".
+  clave         String        @unique @db.VarChar(20)
+  nombre        String        @db.VarChar(100)
+  fechaInicio   DateTime      @map("fecha_inicio") @db.Date
+  fechaFin      DateTime      @map("fecha_fin") @db.Date
+  estado        EstadoPeriodo @default(PLANIFICADO)
+  creadoEn      DateTime      @default(now()) @map("creado_en") @db.Timestamptz(6)
+  actualizadoEn DateTime      @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(6)
+
+  inscripciones Inscripcion[]
+  evaluaciones  EvaluacionRiesgo[]
+  historial     HistorialEstadoPeriodo[]
+
+  @@index([fechaInicio, fechaFin])
+  @@index([estado])
+  @@map("periodos_academicos")
+}
+
+/// Cada materia pertenece a una carrera. Una materia comun a varias carreras
+/// (p. ej. Calculo) existe una vez por carrera; la clave es unica dentro de
+/// cada carrera. Un estudiante solo puede inscribirse en materias de su
+/// carrera (trigger en BD).
+model Materia {
+  id            Int      @id @default(autoincrement())
+  carreraId     Int      @map("carrera_id")
+  clave         String   @db.VarChar(20)
+  nombre        String   @db.VarChar(150)
+  activo        Boolean  @default(true)
+  creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(6)
+  actualizadoEn DateTime @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(6)
+
+  carrera       Carrera       @relation(fields: [carreraId], references: [id], onDelete: Restrict)
+  inscripciones Inscripcion[]
+
+  @@unique([carreraId, clave])
+  @@unique([carreraId, nombre])
+  @@map("materias")
+}
+
+/// Un estudiante cursando una materia en un periodo.
+model Inscripcion {
+  id            Int               @id @default(autoincrement())
+  estudianteId  Int               @map("estudiante_id")
+  materiaId     Int               @map("materia_id")
+  periodoId     Int               @map("periodo_id")
+  estado        EstadoInscripcion @default(CURSANDO)
+  /// Momento de la baja; existe si y solo si estado = BAJA (CHECK en BD).
+  fechaBaja     DateTime?         @map("fecha_baja") @db.Timestamptz(6)
+  /// Fecha de registro de la inscripcion.
+  creadoEn      DateTime          @default(now()) @map("creado_en") @db.Timestamptz(6)
+  actualizadoEn DateTime          @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(6)
+
+  estudiante     Estudiante                   @relation(fields: [estudianteId], references: [id], onDelete: Restrict)
+  materia        Materia                      @relation(fields: [materiaId], references: [id], onDelete: Restrict)
+  periodo        PeriodoAcademico             @relation(fields: [periodoId], references: [id], onDelete: Restrict)
+  calificaciones Calificacion[]
+  asistencias    Asistencia[]
+  historial      HistorialEstadoInscripcion[]
+
+  @@unique([estudianteId, materiaId, periodoId])
+  @@index([periodoId, estudianteId])
+  @@index([materiaId])
+  @@map("inscripciones")
+}
+
+model Calificacion {
+  id              Int              @id @default(autoincrement())
+  inscripcionId   Int              @map("inscripcion_id")
+  tipo            TipoCalificacion
+  /// Numero de parcial (1, 2, ...). Para FINAL/EXTRAORDINARIO se usa 1.
+  numero          Int              @default(1) @db.SmallInt
+  /// Nombre de la evaluacion ("Parcial 1", "Proyecto integrador"); unico por inscripcion.
+  nombre          String           @db.VarChar(100)
+  /// 0 <= valor <= valorMaximo (CHECK en BD).
+  valor           Decimal          @db.Decimal(6, 2)
+  /// Escala de esta evaluacion (por defecto 10).
+  valorMaximo     Decimal          @default(10) @map("valor_maximo") @db.Decimal(6, 2)
+  /// Porcentaje opcional (0 < p <= 100). No se exige que las ponderaciones sumen 100.
+  ponderacion     Decimal?         @db.Decimal(5, 2)
+  fechaEvaluacion DateTime?        @map("fecha_evaluacion") @db.Date
+  observaciones   String?          @db.VarChar(500)
+  registradoPorId Int              @map("registrado_por_id")
+  creadoEn        DateTime         @default(now()) @map("creado_en") @db.Timestamptz(6)
+  actualizadoEn   DateTime         @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(6)
+
+  inscripcion   Inscripcion             @relation(fields: [inscripcionId], references: [id], onDelete: Restrict)
+  registradoPor Usuario                 @relation(fields: [registradoPorId], references: [id], onDelete: Restrict)
+  historial     HistorialCalificacion[]
+
+  @@unique([inscripcionId, tipo, numero])
+  @@unique([inscripcionId, nombre])
+  @@index([registradoPorId])
+  @@map("calificaciones")
+}
+
+/// Un registro por sesion de clase: (inscripcion, fecha, numeroSesion). La fecha
+/// debe estar dentro del periodo de la inscripcion (trigger en BD).
+model Asistencia {
+  id              Int              @id @default(autoincrement())
+  inscripcionId   Int              @map("inscripcion_id")
+  fecha           DateTime         @db.Date
+  /// Distingue varias sesiones de la misma materia en un dia (1, 2, ...).
+  numeroSesion    Int              @default(1) @map("numero_sesion") @db.SmallInt
+  horaInicio      DateTime?        @map("hora_inicio") @db.Time(0)
+  estado          EstadoAsistencia
+  observaciones   String?          @db.VarChar(500)
+  registradoPorId Int              @map("registrado_por_id")
+  creadoEn        DateTime         @default(now()) @map("creado_en") @db.Timestamptz(6)
+  actualizadoEn   DateTime         @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(6)
+
+  inscripcion   Inscripcion           @relation(fields: [inscripcionId], references: [id], onDelete: Restrict)
+  registradoPor Usuario               @relation(fields: [registradoPorId], references: [id], onDelete: Restrict)
+  historial     HistorialAsistencia[]
+
+  @@unique([inscripcionId, fecha, numeroSesion])
+  @@index([registradoPorId])
+  @@map("asistencias")
+}
+
+// ───────────────────────── Historial academico (auditoria) ───────────────────
+// Registros inmutables (trigger en BD): no se actualizan ni se borran.
+// `correccionAdministrativa` marca los cambios hechos por un ADMINISTRADOR en
+// periodos finalizados o cancelados, o fuera de las transiciones normales.
+
+model HistorialEstadoPeriodo {
+  id             Int            @id @default(autoincrement())
+  periodoId      Int            @map("periodo_id")
+  estadoAnterior EstadoPeriodo? @map("estado_anterior")
+  estadoNuevo    EstadoPeriodo  @map("estado_nuevo")
+  cambiadoPorId  Int            @map("cambiado_por_id")
+  motivo         String?        @db.VarChar(500)
+  fecha          DateTime       @default(now()) @db.Timestamptz(6)
+
+  periodo     PeriodoAcademico @relation(fields: [periodoId], references: [id], onDelete: Restrict)
+  cambiadoPor Usuario          @relation(fields: [cambiadoPorId], references: [id], onDelete: Restrict)
+
+  @@index([periodoId, fecha])
+  @@index([cambiadoPorId])
+  @@map("periodos_historial_estados")
+}
+
+model HistorialEstadoInscripcion {
+  id                       Int                @id @default(autoincrement())
+  inscripcionId            Int                @map("inscripcion_id")
+  estadoAnterior           EstadoInscripcion? @map("estado_anterior")
+  estadoNuevo              EstadoInscripcion  @map("estado_nuevo")
+  cambiadoPorId            Int                @map("cambiado_por_id")
+  motivo                   String?            @db.VarChar(500)
+  correccionAdministrativa Boolean            @default(false) @map("correccion_administrativa")
+  fecha                    DateTime           @default(now()) @db.Timestamptz(6)
+
+  inscripcion Inscripcion @relation(fields: [inscripcionId], references: [id], onDelete: Restrict)
+  cambiadoPor Usuario     @relation(fields: [cambiadoPorId], references: [id], onDelete: Restrict)
+
+  @@index([inscripcionId, fecha])
+  @@index([cambiadoPorId])
+  @@map("inscripciones_historial_estados")
+}
+
+/// Cada edicion de una calificacion: `cambios` = { campo: { antes, despues } }.
+model HistorialCalificacion {
+  id                       Int      @id @default(autoincrement())
+  calificacionId           Int      @map("calificacion_id")
+  cambios                  Json
+  motivo                   String   @db.VarChar(500)
+  cambiadoPorId            Int      @map("cambiado_por_id")
+  correccionAdministrativa Boolean  @default(false) @map("correccion_administrativa")
+  fecha                    DateTime @default(now()) @db.Timestamptz(6)
+
+  calificacion Calificacion @relation(fields: [calificacionId], references: [id], onDelete: Restrict)
+  cambiadoPor  Usuario      @relation(fields: [cambiadoPorId], references: [id], onDelete: Restrict)
+
+  @@index([calificacionId, fecha])
+  @@index([cambiadoPorId])
+  @@map("calificaciones_historial")
+}
+
+/// Cada correccion de una asistencia: `cambios` = { campo: { antes, despues } }.
+model HistorialAsistencia {
+  id                       Int      @id @default(autoincrement())
+  asistenciaId             Int      @map("asistencia_id")
+  cambios                  Json
+  motivo                   String   @db.VarChar(500)
+  cambiadoPorId            Int      @map("cambiado_por_id")
+  correccionAdministrativa Boolean  @default(false) @map("correccion_administrativa")
+  fecha                    DateTime @default(now()) @db.Timestamptz(6)
+
+  asistencia  Asistencia @relation(fields: [asistenciaId], references: [id], onDelete: Restrict)
+  cambiadoPor Usuario    @relation(fields: [cambiadoPorId], references: [id], onDelete: Restrict)
+
+  @@index([asistenciaId, fecha])
+  @@index([cambiadoPorId])
+  @@map("asistencias_historial")
+}
+
+// ───────────────────────────── Evaluacion de riesgo ──────────────────────────
+
+/// Version de las reglas con que se evalua el riesgo. Solo una puede estar
+/// activa. Una version ya usada en evaluaciones no debe modificarse: los
+/// cambios se publican como una version nueva.
+model VersionReglasRiesgo {
+  id            Int      @id @default(autoincrement())
+  version       String   @unique @db.VarChar(20)
+  descripcion   String?  @db.Text
+  /// Umbrales y pesos de las reglas (estructura definida por el motor de riesgo).
+  parametros    Json
+  activa        Boolean  @default(false)
+  creadoPorId   Int      @map("creado_por_id")
+  creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(6)
+  actualizadoEn DateTime @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(6)
+
+  creadoPor    Usuario            @relation(fields: [creadoPorId], references: [id], onDelete: Restrict)
+  evaluaciones EvaluacionRiesgo[]
+
+  @@unique([activa], where: { activa: true }, map: "versiones_reglas_riesgo_activa_key")
+  @@index([creadoPorId])
+  @@map("versiones_reglas_riesgo")
+}
+
+/// Evaluacion historica e inmutable del riesgo de un estudiante.
+/// El nivel de riesgo "actual" de un estudiante es el de su evaluacion mas reciente.
+model EvaluacionRiesgo {
+  id              Int         @id @default(autoincrement())
+  estudianteId    Int         @map("estudiante_id")
+  periodoId       Int?        @map("periodo_id")
+  versionReglasId Int         @map("version_reglas_id")
+  nivel           NivelRiesgo
+  fechaEvaluacion DateTime    @default(now()) @map("fecha_evaluacion") @db.Timestamptz(6)
+
+  estudiante    Estudiante            @relation(fields: [estudianteId], references: [id], onDelete: Restrict)
+  periodo       PeriodoAcademico?     @relation(fields: [periodoId], references: [id], onDelete: Restrict)
+  versionReglas VersionReglasRiesgo   @relation(fields: [versionReglasId], references: [id], onDelete: Restrict)
+  indicadores   IndicadorEvaluacion[]
+  alertas       Alerta[]
+
+  /// Permite que `alertas` referencie (evaluacion, estudiante) y garantice que
+  /// una alerta solo se vincule a una evaluacion del mismo estudiante.
+  @@unique([id, estudianteId])
+  @@index([estudianteId, fechaEvaluacion(sort: Desc)])
+  @@index([nivel, fechaEvaluacion])
+  @@index([periodoId])
+  @@index([versionReglasId])
+  @@map("evaluaciones_riesgo")
+}
+
+/// Valor de cada indicador usado en una evaluacion (p. ej. PROMEDIO_GENERAL,
+/// PORCENTAJE_ASISTENCIA). `activado` indica si contribuyo al nivel de riesgo.
+model IndicadorEvaluacion {
+  id           Int      @id @default(autoincrement())
+  evaluacionId Int      @map("evaluacion_id")
+  clave        String   @db.VarChar(50)
+  valor        Decimal  @db.Decimal(10, 2)
+  umbral       Decimal? @db.Decimal(10, 2)
+  activado     Boolean
+  descripcion  String?  @db.VarChar(255)
+
+  evaluacion EvaluacionRiesgo @relation(fields: [evaluacionId], references: [id], onDelete: Restrict)
+
+  @@unique([evaluacionId, clave])
+  @@index([clave, activado])
+  @@map("indicadores_evaluacion")
+}
+
+// ───────────────────────────────── Alertas ───────────────────────────────────
+
+/// Reglas por origen (CHECK en BD):
+/// - AUTOMATICA: `evaluacionId` obligatorio; sin `registradoPorId` ni `fuenteDeteccion`.
+/// - MANUAL: `registradoPorId` y `fuenteDeteccion` obligatorios; `evaluacionId` opcional.
+/// Si hay evaluacion, debe ser del mismo estudiante (clave foranea compuesta).
+model Alerta {
+  id              Int          @id @default(autoincrement())
+  estudianteId    Int          @map("estudiante_id")
+  origen          OrigenAlerta
+  evaluacionId    Int?         @map("evaluacion_id")
+  registradoPorId Int?         @map("registrado_por_id")
+  /// Como se detecto una alerta manual (p. ej. "Entrevista de tutoria").
+  fuenteDeteccion String?      @map("fuente_deteccion") @db.VarChar(150)
+  motivo          String       @db.VarChar(500)
+  /// Nivel con que se genero la alerta (copia inmutable del momento de generacion).
+  nivel           NivelRiesgo
+  estado          EstadoAlerta @default(ABIERTA)
+  fechaGeneracion DateTime     @default(now()) @map("fecha_generacion") @db.Timestamptz(6)
+  actualizadoEn   DateTime     @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(6)
+
+  estudiante     Estudiante              @relation(fields: [estudianteId], references: [id], onDelete: Restrict)
+  evaluacion     EvaluacionRiesgo?       @relation(fields: [evaluacionId, estudianteId], references: [id, estudianteId], onDelete: Restrict)
+  registradoPor  Usuario?                @relation(fields: [registradoPorId], references: [id], onDelete: Restrict)
+  historial      HistorialEstadoAlerta[]
+  intervenciones Intervencion[]
+
+  @@index([estado, nivel, fechaGeneracion(sort: Desc)])
+  @@index([estudianteId, fechaGeneracion(sort: Desc)])
+  @@index([evaluacionId, estudianteId])
+  @@index([origen, estado])
+  @@index([registradoPorId])
+  @@map("alertas")
+}
+
+/// Cada cambio de estado de una alerta, incluido el estado inicial
+/// (`estadoAnterior = null`). `cambiadoPorId = null` significa "sistema".
+model HistorialEstadoAlerta {
+  id             Int           @id @default(autoincrement())
+  alertaId       Int           @map("alerta_id")
+  estadoAnterior EstadoAlerta? @map("estado_anterior")
+  estadoNuevo    EstadoAlerta  @map("estado_nuevo")
+  cambiadoPorId  Int?          @map("cambiado_por_id")
+  comentario     String?       @db.VarChar(500)
+  fecha          DateTime      @default(now()) @db.Timestamptz(6)
+
+  alerta      Alerta   @relation(fields: [alertaId], references: [id], onDelete: Restrict)
+  cambiadoPor Usuario? @relation(fields: [cambiadoPorId], references: [id], onDelete: Restrict)
+
+  @@index([alertaId, fecha])
+  @@index([cambiadoPorId])
+  @@map("alertas_historial_estados")
+}
+
+// ────────────────────────────── Intervenciones ───────────────────────────────
+
+/// Catalogo de tipos (el frontend ofrece: Tutoria academica, Sesion con
+/// psicologia, Apoyo economico, ...).
+model TipoIntervencion {
+  id            Int      @id @default(autoincrement())
+  nombre        String   @unique @db.VarChar(100)
+  activo        Boolean  @default(true)
+  creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(6)
+  actualizadoEn DateTime @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(6)
+
+  intervenciones Intervencion[]
+
+  @@map("tipos_intervencion")
+}
+
+/// El responsable puede ser un usuario del sistema (`responsableId`) o una
+/// persona sin cuenta, p. ej. psicologia o trabajo social (`responsableExterno`).
+/// Exactamente uno de los dos debe estar definido (CHECK en BD).
+model Intervencion {
+  id                 Int                    @id @default(autoincrement())
+  estudianteId       Int                    @map("estudiante_id")
+  /// Alerta que motivo la intervencion, si la hay. Debe ser del mismo estudiante.
+  alertaId           Int?                   @map("alerta_id")
+  tipoId             Int                    @map("tipo_id")
+  responsableId      Int?                   @map("responsable_id")
+  responsableExterno String?                @map("responsable_externo") @db.VarChar(150)
+  registradoPorId    Int                    @map("registrado_por_id")
+  fechaProgramada    DateTime               @map("fecha_programada") @db.Date
+  fechaRealizada     DateTime?              @map("fecha_realizada") @db.Date
+  estado             EstadoIntervencion     @default(PROGRAMADA)
+  /// Las "notas" del frontend.
+  descripcion        String?                @db.Text
+  resultado          ResultadoIntervencion?
+  creadoEn           DateTime               @default(now()) @map("creado_en") @db.Timestamptz(6)
+  actualizadoEn      DateTime               @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(6)
+
+  estudiante    Estudiante                @relation(fields: [estudianteId], references: [id], onDelete: Restrict)
+  alerta        Alerta?                   @relation(fields: [alertaId], references: [id], onDelete: Restrict)
+  tipo          TipoIntervencion          @relation(fields: [tipoId], references: [id], onDelete: Restrict)
+  responsable   Usuario?                  @relation("IntervencionResponsable", fields: [responsableId], references: [id], onDelete: Restrict)
+  registradoPor Usuario                   @relation("IntervencionRegistradaPor", fields: [registradoPorId], references: [id], onDelete: Restrict)
+  seguimientos  SeguimientoIntervencion[]
+
+  @@index([estudianteId, fechaProgramada(sort: Desc)])
+  @@index([alertaId])
+  @@index([responsableId])
+  @@index([registradoPorId])
+  @@index([tipoId, resultado])
+  @@index([estado, fechaProgramada])
+  @@map("intervenciones")
+}
+
+/// Notas de seguimiento posteriores a una intervencion.
+model SeguimientoIntervencion {
+  id              Int      @id @default(autoincrement())
+  intervencionId  Int      @map("intervencion_id")
+  fecha           DateTime @default(now()) @db.Timestamptz(6)
+  descripcion     String   @db.Text
+  registradoPorId Int      @map("registrado_por_id")
+
+  intervencion  Intervencion @relation(fields: [intervencionId], references: [id], onDelete: Restrict)
+  registradoPor Usuario      @relation(fields: [registradoPorId], references: [id], onDelete: Restrict)
+
+  @@index([intervencionId, fecha])
+  @@index([registradoPorId])
+  @@map("seguimientos_intervencion")
+}

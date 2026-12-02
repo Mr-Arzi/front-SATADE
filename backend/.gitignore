@@ -1,0 +1,30 @@
+# Dependencias
+node_modules/
+
+# Compilacion
+dist/
+build/
+*.tsbuildinfo
+
+# Pruebas y cobertura
+coverage/
+.nyc_output/
+
+# Variables de entorno (nunca versionar credenciales)
+.env
+.env.*
+!.env.example
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Sistema y editores
+.DS_Store
+Thumbs.db
+.idea/
+*.swp
+
+# Cliente de Prisma generado (npm install / npm run prisma:generate)
+src/generated/

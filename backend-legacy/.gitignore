@@ -1,0 +1,46 @@
+# Variables de entorno (nunca versionar credenciales)
+.env
+.env.*
+!.env.example
+
+# Entornos virtuales
+.venv/
+venv/
+env/
+ENV/
+
+# Cache y bytecode de Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Empaquetado
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Pruebas y cobertura
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+.tox/
+.nox/
+
+# Tipado y linters
+.mypy_cache/
+.ruff_cache/
+.pytype/
+
+# Jupyter / IPython
+.ipynb_checkpoints/
+.python-version
+
+# Logs y bases de datos locales
+*.log
+*.sqlite3
+*.db

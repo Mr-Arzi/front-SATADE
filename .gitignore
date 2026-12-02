@@ -1,24 +1,17 @@
-# See https://docs.github.com/get-started/getting-started-with-git/ignoring-files for more about ignoring files.
+# Reglas generales del repositorio SATADE.
+# Las reglas propias del proyecto Angular viven en frontsatade/.gitignore.
 
-# Compiled output
-/dist
-/tmp
-/out-tsc
-/bazel-out
+# Archivos de sistema
+.DS_Store
+Thumbs.db
 
-# Node
-/node_modules
-npm-debug.log
-yarn-error.log
-
-# IDEs and editors
+# IDEs y editores
 .idea/
 .project
 .classpath
-.c9/
-*.launch
 .settings/
 *.sublime-workspace
+.history/*
 
 # Visual Studio Code
 .vscode/*
@@ -26,18 +19,6 @@ yarn-error.log
 !.vscode/tasks.json
 !.vscode/launch.json
 !.vscode/extensions.json
-.history/*
 
-# Miscellaneous
-/.angular/cache
-.sass-cache/
-/connect.lock
-/coverage
-/libpeerconnection.log
-testem.log
-/typings
-__screenshots__/
-
-# System files
-.DS_Store
-Thumbs.db
+# Logs
+*.log
