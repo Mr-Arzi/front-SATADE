@@ -1,10 +1,20 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { RouterLink } from "@angular/router";
 import { CommonModule } from '@angular/common';
 
-import { AlertaService } from '../services/alerta.service';
 import { AuthService } from '../services/auth.service';
-import { DashboardStats } from '../models';
+import { NotificacionService } from '../services/notificacion.service';
+import { ReporteService } from '../services/reporte.service';
+import { mensajeDeError } from '../services/api-error';
+import { Dashboard } from '../models';
+import { menuAbiertoAlIniciar } from '../menu-lateral';
+
+interface Barra {
+  etiqueta: string;
+  valor: number;
+  clase: string;
+  altura: number;
+}
 
 @Component({
   selector: 'app-home',
@@ -13,18 +23,28 @@ import { DashboardStats } from '../models';
   styleUrl: './home.css',
 })
 export class Home implements OnInit {
-  stats: DashboardStats | null = null;
+  private readonly reporteService = inject(ReporteService);
+  private readonly authService = inject(AuthService);
+  readonly notificaciones = inject(NotificacionService);
+
+  stats: Dashboard | null = null;
   cargando = true;
-  isMenuOpen = true;
+  error = '';
+  barras: Barra[] = this.calcularBarras(null);
+  isMenuOpen = menuAbiertoAlIniciar();
   isUserMenuOpen = false;
   isNotificationsOpen = false;
 
   showAbout = false;
 
-  constructor(
-    private readonly alertaService: AlertaService,
-    private readonly authService: AuthService
-  ) {}
+  /** Usuario de la sesión (encabezado). */
+  get usuario() {
+    return this.authService.usuario();
+  }
+
+  get rolUsuario() {
+    return this.authService.rolEtiqueta();
+  }
 
   toggleMenu() {
     this.isMenuOpen = !this.isMenuOpen;
@@ -49,6 +69,7 @@ export class Home implements OnInit {
   toggleNotifications() {
     this.isNotificationsOpen = !this.isNotificationsOpen;
     if (this.isNotificationsOpen) {
+      this.notificaciones.refrescar();
       this.isUserMenuOpen = false;
     }
   }
@@ -66,15 +87,41 @@ export class Home implements OnInit {
   }
 
   ngOnInit(): void {
-    this.alertaService.getDashboardStats().subscribe({
+    this.notificaciones.refrescar();
+    this.cargar();
+  }
+
+  /** GET /dashboard: datos reales del alcance del usuario. */
+  cargar(): void {
+    this.cargando = true;
+    this.error = '';
+    this.reporteService.dashboard().subscribe({
       next: (data) => {
         this.stats = data;
+        this.barras = this.calcularBarras(data);
         this.cargando = false;
       },
-      error: () => {
+      error: (error) => {
         this.cargando = false;
+        this.error = mensajeDeError(error, 'No se pudieron cargar los indicadores del panel.');
       },
     });
   }
 
+  get resumenGrafico(): string {
+    return this.barras.map((b) => `${b.etiqueta}: ${b.valor}`).join(', ');
+  }
+
+  private calcularBarras(data: Dashboard | null): Barra[] {
+    const n = data?.estudiantes.porNivel;
+    const barras = [
+      { etiqueta: 'Alto', valor: n?.ALTO ?? 0, clase: 'high' },
+      { etiqueta: 'Medio', valor: n?.MEDIO ?? 0, clase: 'medium' },
+      { etiqueta: 'Bajo', valor: n?.BAJO ?? 0, clase: 'low' },
+      { etiqueta: 'Sin evaluación', valor: n?.SIN_EVALUACION ?? 0, clase: '' },
+    ];
+    const maximo = Math.max(1, ...barras.map((b) => b.valor));
+    // 85 % como máximo para dejar sitio a la cifra sobre la barra.
+    return barras.map((b) => ({ ...b, altura: (b.valor / maximo) * 85 }));
+  }
 }

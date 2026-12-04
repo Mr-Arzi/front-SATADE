@@ -1,28 +1,48 @@
 import { Routes } from '@angular/router';
 
-import { Home } from './home/home';
 import { Loggin } from './loggin/loggin';
-import { Registrarestudiante } from './registrarestudiante/registrarestudiante';
-import { Student } from './student/student';
-import { StudentProfile } from './student-profile/student-profile';
-import { Alerts} from './alerts/alerts';
-import { RegistroIntervenciones } from './registro-intervenciones/registro-intervenciones';
-import { Reportes } from './reportes/reportes';
-import { authGuard } from './guards/auth.guard';
+import { authGuard, invitadoGuard } from './guards/auth.guard';
+import { Rol } from './models';
 
+// Mismos roles que @Roles() en POST/PATCH /estudiantes del backend.
+const GESTION_ESTUDIANTES: Rol[] = ['ADMINISTRADOR', 'COORDINADOR'];
+
+// Las pantallas protegidas se cargan bajo demanda (lazy loading): el login no
+// descarga el código del resto de la aplicación.
 export const routes: Routes = [
-    { path: 'login', component: Loggin },
+    { path: 'login', component: Loggin, canActivate: [invitadoGuard] },
 
     // rutas protegidas: requieren sesión iniciada
-    { path: 'home', component: Home, canActivate: [authGuard] },
-    { path: 'registrar', component: Registrarestudiante, canActivate: [authGuard] },
-    { path: 'registrar/:id', component: Registrarestudiante, canActivate: [authGuard] },
-    { path: 'estudiantes', component: Student, canActivate: [authGuard] },
-    { path: 'perfil-estudiante/:id', component: StudentProfile, canActivate: [authGuard] },
-    { path: 'alertas', component: Alerts, canActivate: [authGuard] },
-    { path: 'registro-intervenciones', component: RegistroIntervenciones, canActivate: [authGuard] },
-    { path: 'reportes', component: Reportes, canActivate: [authGuard] },
+    { path: 'home', loadComponent: () => import('./home/home').then((m) => m.Home), canActivate: [authGuard] },
+    {
+        path: 'registrar',
+        loadComponent: () => import('./registrarestudiante/registrarestudiante').then((m) => m.Registrarestudiante),
+        canActivate: [authGuard],
+        data: { roles: GESTION_ESTUDIANTES },
+    },
+    {
+        path: 'registrar/:id',
+        loadComponent: () => import('./registrarestudiante/registrarestudiante').then((m) => m.Registrarestudiante),
+        canActivate: [authGuard],
+        data: { roles: GESTION_ESTUDIANTES },
+    },
+    { path: 'estudiantes', loadComponent: () => import('./student/student').then((m) => m.Student), canActivate: [authGuard] },
+    {
+        path: 'perfil-estudiante/:id',
+        loadComponent: () => import('./student-profile/student-profile').then((m) => m.StudentProfile),
+        canActivate: [authGuard],
+    },
+    { path: 'alertas', loadComponent: () => import('./alerts/alerts').then((m) => m.Alerts), canActivate: [authGuard] },
+    {
+        path: 'registro-intervenciones',
+        loadComponent: () =>
+            import('./registro-intervenciones/registro-intervenciones').then((m) => m.RegistroIntervenciones),
+        canActivate: [authGuard],
+    },
+    { path: 'reportes', loadComponent: () => import('./reportes/reportes').then((m) => m.Reportes), canActivate: [authGuard] },
 
     //para redirigir
-    { path: '', redirectTo: '/login', pathMatch: 'full' }
+    { path: '', redirectTo: '/login', pathMatch: 'full' },
+    // Cualquier otra ruta: inicio (el guard envía al login si no hay sesión).
+    { path: '**', redirectTo: '/home' },
 ];

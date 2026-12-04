@@ -30,7 +30,7 @@
             <path d="M12 22a2.3 2.3 0 0 0 2.2-2H9.8A2.3 2.3 0 0 0 12 22Z"></path>
             <path d="M18 16v-5a6 6 0 1 0-12 0v5l-2 2h16l-2-2Z"></path>
           </svg>
-          <span class="notification-dot" aria-hidden="true"></span>
+          <span class="notification-dot" aria-hidden="true" *ngIf="notificaciones.hayPendientes()"></span>
         </button>
 
         <div class="notifications-dropdown" *ngIf="isNotificationsOpen">
@@ -44,20 +44,28 @@
             </span>
           </div>
 
-          <div class="notification-card">
-            <span class="notification-symbol">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <circle cx="12" cy="12" r="9"></circle>
-                <path d="M12 8v4"></path>
-                <circle cx="12" cy="16" r="1"></circle>
-              </svg>
-            </span>
-            <div class="notification-text">
-              Se ha agregado un nuevo movimiento de alerta temprana en el alumno Eduardo Juarez
-            </div>
+          <div class="notification-card" *ngIf="notificaciones.cargando() && !notificaciones.alertas().length">
+            <div class="notification-text">Cargando...</div>
           </div>
 
-          <div class="notification-card">
+          <div class="notification-card" *ngIf="notificaciones.error()">
+            <div class="notification-text">No se pudieron cargar las alertas.</div>
+          </div>
+
+          <div
+            class="notification-card"
+            *ngIf="!notificaciones.cargando() && !notificaciones.error() && !notificaciones.alertas().length"
+          >
+            <div class="notification-text">No hay alertas abiertas.</div>
+          </div>
+
+          <a
+            class="notification-card"
+            *ngFor="let alerta of notificaciones.alertas()"
+            routerLink="/alertas"
+            [queryParams]="{ alerta: alerta.id }"
+            (click)="closeNotifications()"
+          >
             <span class="notification-symbol">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <circle cx="12" cy="12" r="9"></circle>
@@ -66,7 +74,13 @@
               </svg>
             </span>
             <div class="notification-text">
-              Se ha agregado un nuevo movimiento de seguimiento en la alumna Romina Lara
+              Alerta abierta ({{ alerta.nivel | titlecase }}): {{ alerta.estudiante.nombre }} — {{ alerta.motivo }}
+            </div>
+          </a>
+
+          <div class="notification-card" *ngIf="notificaciones.total() > notificaciones.alertas().length">
+            <div class="notification-text">
+              Y {{ notificaciones.total() - notificaciones.alertas().length }} más en Alertas Tempranas.
             </div>
           </div>
         </div>
@@ -79,10 +93,10 @@
           aria-haspopup="true"
           [attr.aria-expanded]="isUserMenuOpen"
         >
-          <span class="user-avatar">JG</span>
+          <span class="user-avatar">{{ usuario?.iniciales }}</span>
           <span class="user-meta">
-            <span class="user-name">Jesús Galván</span>
-            <span class="user-role">Administrador</span>
+            <span class="user-name">{{ usuario?.nombre }}</span>
+            <span class="user-role">{{ rolUsuario }}</span>
           </span>
           <span class="chevron" aria-hidden="true">
             <svg viewBox="0 0 24 24">
@@ -93,8 +107,8 @@
 
         <div class="user-dropdown" *ngIf="isUserMenuOpen">
           <div class="user-dropdown-header">
-            <div class="user-dropdown-name">Jesús Galván</div>
-            <div class="user-dropdown-role">Administrador</div>
+            <div class="user-dropdown-name">{{ usuario?.nombre }}</div>
+            <div class="user-dropdown-role">{{ rolUsuario }}</div>
           </div>
           <button class="user-dropdown-item" (click)="cerrarSesion()">
             Cerrar sesión
@@ -144,6 +158,17 @@
           <span>Alertas<br>Tempranas</span>
         </button>
 
+        <button class="menu-item" routerLink="/registro-intervenciones">
+          <span class="menu-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 4h6v3H9z"></path>
+              <path d="M7 6H5v14h14V6h-2"></path>
+              <path d="m9 14 2 2 4-4"></path>
+            </svg>
+          </span>
+          <span>Intervenciones</span>
+        </button>
+
         <button class="menu-item active" routerLink="/reportes">
           <span class="menu-icon">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -171,7 +196,7 @@
     </aside>
 
     <!-- Panel principal -->
-    <main class="dashboard" (click)="closeUserMenu(); closeNotifications()">
+    <main class="dashboard" (click)="closeUserMenu(); closeNotifications()" (keydown.enter)="closeUserMenu(); closeNotifications()">
       <div class="reports-page">
 
         <h1 class="page-title">Reportes y Estadísticas</h1>
@@ -180,30 +205,28 @@
           <div class="reports-filters">
             <div class="filters-left">
               <div class="filter-group">
-                <label class="filter-label">Carrera</label>
+                <label class="filter-label" for="reporteCarrera">Carrera</label>
                 <div class="select-wrap">
-                  <select class="filter-select">
-                    <option selected>Ingeniería eléctrica</option>
-                    <option>Ingeniería industrial</option>
-                    <option>Ingeniería en sistemas</option>
+                  <select class="filter-select" id="reporteCarrera" [(ngModel)]="carreraId" (ngModelChange)="cambiarCarrera()">
+                    <option [ngValue]="null">Todas</option>
+                    <option *ngFor="let c of carreras" [ngValue]="c.id">{{ c.nombre }}</option>
                   </select>
                   <span class="select-chevron"></span>
                 </div>
               </div>
 
               <div class="filter-group">
-                <label class="filter-label">Grupo</label>
+                <label class="filter-label" for="reporteGrupo">Grupo</label>
                 <div class="select-wrap">
-                  <select class="filter-select">
-                    <option selected>101</option>
-                    <option>102</option>
-                    <option>103</option>
+                  <select class="filter-select" id="reporteGrupo" [(ngModel)]="grupo">
+                    <option value="">Todos</option>
+                    <option *ngFor="let g of grupos" [value]="g">{{ g }}</option>
                   </select>
                   <span class="select-chevron"></span>
                 </div>
               </div>
 
-              <button class="search-btn" type="button" aria-label="Buscar">
+              <button class="search-btn" type="button" aria-label="Aplicar filtros" (click)="cargar()">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <circle cx="11" cy="11" r="7"></circle>
                   <path d="M20 20l-3.5-3.5"></path>
@@ -212,14 +235,16 @@
             </div>
 
             <div class="export-buttons">
-              <button type="button" class="btn-export excel">
+              <button type="button" class="btn-export excel" (click)="exportarExcel()" [disabled]="exportando"
+                      title="Descargar CSV compatible con Excel (un renglón por estudiante)">
                 <span class="btn-export-icon">
                   <img src="excel.png" alt="Icono Excel" />
                 </span>
-                <span class="btn-export-text">Exportar</span>
+                <span class="btn-export-text">{{ exportando ? 'Exportando...' : 'Exportar' }}</span>
               </button>
 
-              <button type="button" class="btn-export pdf">
+              <button type="button" class="btn-export pdf" (click)="exportarPdf()" [disabled]="!reporte"
+                      title="Imprimir o guardar como PDF">
                 <span class="btn-export-icon">
                   <img src="pdf.png" alt="Icono PDF" />
                 </span>
@@ -228,62 +253,60 @@
             </div>
           </div>
 
-          <div class="reports-grid">
+          <p class="form-error" *ngIf="error" role="alert">{{ error }}</p>
+          <p class="form-error" *ngIf="errorExportar" role="alert">{{ errorExportar }}</p>
+          <p class="report-meta" *ngIf="reporte">
+            {{ reporte.estudiantesActivos }} estudiantes activos · Generado {{ reporte.generadoEn | date: 'dd/MM/yyyy HH:mm' }}
+            <ng-container *ngIf="descripcionFiltros"> · {{ descripcionFiltros }}</ng-container>
+          </p>
+          <div class="report-loading" *ngIf="cargando">Cargando...</div>
+
+          <div class="reports-grid" *ngIf="reporte">
             <article class="chart-card pie-card">
               <h2 class="chart-title">Distribución de niveles de riesgo</h2>
-              <div class="chart-box pie-chart"></div>
+              <div class="chart-box">
+                <div class="pie-chart" [style.background]="fondoPastel" role="img" [attr.aria-label]="resumenPastel"
+                     *ngIf="reporte.estudiantesActivos > 0"></div>
+                <p class="empty-text" *ngIf="reporte.estudiantesActivos === 0">Sin estudiantes activos.</p>
+              </div>
               <div class="pie-legend">
-                <span class="legend-item low">Bajo 62%</span>
-                <span class="legend-item medium">Medio 26%</span>
-                <span class="legend-item high">Alto 13%</span>
+                <span class="legend-item low">Bajo {{ porcentaje(reporte.distribucionRiesgo.BAJO) }}%</span>
+                <span class="legend-item medium">Medio {{ porcentaje(reporte.distribucionRiesgo.MEDIO) }}%</span>
+                <span class="legend-item high">Alto {{ porcentaje(reporte.distribucionRiesgo.ALTO) }}%</span>
+                <span class="legend-item none">Sin evaluación {{ porcentaje(reporte.distribucionRiesgo.SIN_EVALUACION) }}%</span>
               </div>
             </article>
 
             <article class="chart-card line-card">
-              <h2 class="chart-title">Tendencia de deserción por semestres</h2>
+              <h2 class="chart-title">Alertas por periodo académico</h2>
               <div class="chart-box line-chart">
-                <svg viewBox="0 0 360 180" aria-hidden="true">
-                  <polyline
-                    points="20,30 80,45 140,60 200,80 260,100 320,125"
-                    fill="none"
-                    stroke="#1d4ed8"
-                    stroke-width="3"
-                  ></polyline>
-                  <circle cx="20" cy="30" r="4"></circle>
-                  <circle cx="80" cy="45" r="4"></circle>
-                  <circle cx="140" cy="60" r="4"></circle>
-                  <circle cx="200" cy="80" r="4"></circle>
-                  <circle cx="260" cy="100" r="4"></circle>
-                  <circle cx="320" cy="125" r="4"></circle>
+                <svg viewBox="0 0 360 180" *ngIf="puntosLinea.length > 0" role="img" [attr.aria-label]="resumenLinea">
+                  <polyline [attr.points]="polilinea" fill="none" stroke="#1d4ed8" stroke-width="3"></polyline>
+                  <ng-container *ngFor="let p of puntosLinea">
+                    <circle [attr.cx]="p.x" [attr.cy]="p.y" r="4"></circle>
+                    <text class="point-value" [attr.x]="p.x" [attr.y]="p.y - 10" text-anchor="middle">{{ p.valor }}</text>
+                    <text class="point-label" [attr.x]="p.x" y="174" text-anchor="middle">{{ p.etiqueta }}</text>
+                  </ng-container>
                 </svg>
+                <p class="empty-text" *ngIf="puntosLinea.length === 0">No hay periodos académicos registrados.</p>
               </div>
             </article>
 
             <article class="chart-card career-card">
-              <h2 class="chart-title accent">Deserción por carrera</h2>
-              <div class="career-row">
-                <span class="career-label">Medicina</span>
+              <h2 class="chart-title accent">Bajas por carrera</h2>
+              <p class="chart-note">Estudiantes dados de baja en SATADE respecto del total registrado (no distingue el motivo).</p>
+              <p class="empty-text" *ngIf="reporte.bajasPorCarrera.length === 0">Sin estudiantes en el alcance.</p>
+              <div class="career-row" *ngFor="let fila of reporte.bajasPorCarrera">
+                <span class="career-label">{{ fila.carrera.nombre }}</span>
                 <span class="career-dots"></span>
-                <div class="career-bar"><span style="width: 65%"></span></div>
-                <span class="career-value">13%</span>
-              </div>
-              <div class="career-row">
-                <span class="career-label">Ingeniería eléctrica</span>
-                <span class="career-dots"></span>
-                <div class="career-bar"><span style="width: 50%"></span></div>
-                <span class="career-value">10%</span>
-              </div>
-              <div class="career-row">
-                <span class="career-label">Ingeniería Química</span>
-                <span class="career-dots"></span>
-                <div class="career-bar"><span style="width: 40%"></span></div>
-                <span class="career-value">8%</span>
+                <div class="career-bar"><span [style.width.%]="fila.porcentaje"></span></div>
+                <span class="career-value">{{ fila.porcentaje }}% <small>({{ fila.inactivos }}/{{ fila.total }})</small></span>
               </div>
             </article>
           </div>
         </section>
 
-        <section class="reports-section">
+        <section class="reports-section" *ngIf="reporte">
           <div class="section-block">
             <h2 class="section-title">Reporte de Factores Asociados</h2>
             <div class="section-card">
@@ -296,25 +319,18 @@
                   </tr>
                 </thead>
                 <tbody>
-                  <tr>
-                    <td>Baja asistencia</td>
-                    <td>Alto</td>
-                    <td>Relacionado con estudiantes que trabajan</td>
+                  <tr *ngFor="let f of reporte.factores">
+                    <td>{{ f.etiqueta }}</td>
+                    <td>{{ f.activados }} de {{ f.evaluados }} estudiantes</td>
+                    <td>Umbral {{ f.umbral ?? '—' }} · según su evaluación de riesgo más reciente</td>
                   </tr>
-                  <tr>
-                    <td>Bajo rendimiento</td>
-                    <td>Alto</td>
-                    <td>Más visible en primeros semestres</td>
+                  <tr *ngFor="let fuente of reporte.fuentesAlertasManuales">
+                    <td>Detección manual: {{ fuente.fuente }}</td>
+                    <td>{{ fuente.total }} {{ fuente.total === 1 ? 'alerta' : 'alertas' }}</td>
+                    <td>Alertas registradas por el personal</td>
                   </tr>
-                  <tr>
-                    <td>Problemas económicos</td>
-                    <td>Medio</td>
-                    <td>Detectado por tutorías</td>
-                  </tr>
-                  <tr>
-                    <td>Factores emocionales</td>
-                    <td>Medio</td>
-                    <td>Detecciones en psicología</td>
+                  <tr *ngIf="reporte.factores.length === 0 && reporte.fuentesAlertasManuales.length === 0">
+                    <td colspan="3">Sin evaluaciones de riesgo ni alertas manuales registradas.</td>
                   </tr>
                 </tbody>
               </table>
@@ -331,26 +347,22 @@
                     <th>Estudiantes atendidos</th>
                     <th>Mejoraron</th>
                     <th>No mejoraron</th>
+                    <th>Sin determinar</th>
                   </tr>
                 </thead>
                 <tbody>
-                  <tr>
-                    <td>Tutorías académicas</td>
-                    <td>48</td>
-                    <td>34</td>
-                    <td>14</td>
+                  <tr *ngFor="let e of reporte.efectividad">
+                    <td>
+                      {{ e.tipo.nombre }}
+                      <span class="cell-sub">{{ e.realizadas }} realizadas · {{ e.pendientes }} pendientes · {{ e.canceladas }} canceladas</span>
+                    </td>
+                    <td>{{ e.estudiantesAtendidos }}</td>
+                    <td>{{ e.mejoraron }}</td>
+                    <td>{{ e.sinCambios + e.empeoraron }}</td>
+                    <td>{{ e.noDeterminado + e.sinResultado }}</td>
                   </tr>
-                  <tr>
-                    <td>Psicología</td>
-                    <td>22</td>
-                    <td>13</td>
-                    <td>9</td>
-                  </tr>
-                  <tr>
-                    <td>Apoyo económico</td>
-                    <td>10</td>
-                    <td>9</td>
-                    <td>1</td>
+                  <tr *ngIf="reporte.efectividad.length === 0">
+                    <td colspan="5">Sin intervenciones registradas.</td>
                   </tr>
                 </tbody>
               </table>
@@ -375,13 +387,14 @@
       <div class="about-text">
         <p>
           <strong>SATADE</strong> es un Sistema de Alerta Temprana contra la
-          Deserción Escolar que utiliza el análisis de datos y modelos de
-          Inteligencia Artificial para identificar estudiantes con riesgo de
-          abandonar sus estudios.
+          Deserción Escolar que concentra la información académica y el seguimiento
+          de los estudiantes para identificar a quienes están en riesgo de
+          abandonar sus estudios. El modelo predictivo de riesgo está previsto
+          para una etapa posterior.
         </p>
         <p>
-          La plataforma analiza información académica, socioeconómica y de
-          asistencia para generar alertas preventivas, permitiendo que tutores,
+          La plataforma registra información académica, de asistencia y alertas
+          preventivas, permitiendo que tutores,
           orientadores y coordinadores educativos intervengan a tiempo mediante
           apoyo académico, psicológico o económico.
         </p>

@@ -36,9 +36,13 @@
       <p class="login-error" *ngIf="error">{{ error }}</p>
       
 
-      <a href="#" class="forgot-password">
+      <button type="button" class="forgot-password" (click)="mostrarAyudaContrasena = !mostrarAyudaContrasena"
+              [attr.aria-expanded]="mostrarAyudaContrasena">
         ¿Olvidaste tu contraseña?
-      </a>
+      </button>
+      <p class="forgot-help" *ngIf="mostrarAyudaContrasena">
+        Solicita al administrador de SATADE que restablezca tu contraseña.
+      </p>
     </form>
   </div>
 

@@ -1,137 +1,75 @@
-import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { Observable, of, throwError } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { Injectable, inject } from '@angular/core';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Observable } from 'rxjs';
 
-import { Estudiante } from '../models';
+import { environment } from '../../environments/environment';
+import {
+  ActualizarEstudiante,
+  AsignarTutor,
+  CrearEstudiante,
+  EstudianteDetalle,
+  FiltrosEstudiantes,
+  HistorialAcademico,
+  PaginaEstudiantes,
+} from '../models';
 
-const API_BASE = 'http://localhost:3000';
-
+/**
+ * Cliente de /estudiantes (backend/src/estudiantes/estudiantes.controller.ts).
+ * No sustituye errores por datos simulados: los errores HTTP llegan al
+ * componente, que muestra un mensaje (ver api-error.ts).
+ */
 @Injectable({ providedIn: 'root' })
 export class EstudianteService {
-  constructor(private readonly http: HttpClient) {}
+  private readonly http = inject(HttpClient);
+  private readonly url = `${environment.apiUrl}/estudiantes`;
 
-  // Estado en memoria usado únicamente como fallback mientras no exista backend.
-  // Vive mientras dure la sesión del navegador (se pierde al recargar), lo que
-  // permite probar crear/editar/eliminar de forma coherente entre navegaciones.
-  private mockEstudiantes: Estudiante[] = [
-    {
-      id: 1,
-      nombre: 'Luis Rivera Martinez',
-      matricula: '20213456',
-      carrera: 'Ingenieria electrica',
-      grupo: '101',
-      tutor: 'Dr. Rodrigo Suarez',
-      promedio: 8.9,
-      asistencia: 92,
-      nivelRiesgo: 'bajo',
-      fotoUrl: '',
-    },
-    {
-      id: 2,
-      nombre: 'Tamara Torres Trujillo',
-      matricula: '20213547',
-      carrera: 'Medicina',
-      grupo: '101',
-      tutor: 'Dr. Rodrigo Suarez',
-      promedio: 7.2,
-      asistencia: 68,
-      nivelRiesgo: 'medio',
-      fotoUrl: '',
-    },
-    {
-      id: 3,
-      nombre: 'Juan Perez Dominguez',
-      matricula: '20213321',
-      carrera: 'Ingenieria Quimica',
-      grupo: '101',
-      tutor: 'Dra. Monica Ruiz',
-      promedio: 6,
-      asistencia: 45,
-      nivelRiesgo: 'alto',
-      fotoUrl: '',
-    },
-  ];
+  /** GET /estudiantes: lista paginada con filtros. */
+  listar(filtros: FiltrosEstudiantes = {}): Observable<PaginaEstudiantes> {
+    let params = new HttpParams();
+    if (filtros.page) params = params.set('page', filtros.page);
+    if (filtros.limit) params = params.set('limit', filtros.limit);
+    if (filtros.q?.trim()) params = params.set('q', filtros.q.trim());
+    if (filtros.carreraId) params = params.set('carreraId', filtros.carreraId);
+    if (filtros.grupo) params = params.set('grupo', filtros.grupo);
+    if (filtros.tutorId) params = params.set('tutorId', filtros.tutorId);
+    // `estado` solo se envía si se indica: un TUTOR que lo envíe recibe 403.
+    if (filtros.estado) params = params.set('estado', filtros.estado);
 
-  getEstudiantes(): Observable<Estudiante[]> {
-    return this.http
-      .get<Estudiante[]>(`${API_BASE}/api/estudiantes`)
-      .pipe(catchError(() => of([...this.mockEstudiantes])));
+    return this.http.get<PaginaEstudiantes>(this.url, { params });
   }
 
-  getEstudiantePorId(id: number): Observable<Estudiante> {
-    return this.http
-      .get<Estudiante>(`${API_BASE}/api/estudiantes/${id}`)
-      .pipe(
-        catchError(() => {
-          const mock = this.mockEstudiantes.find((estudiante) => estudiante.id === id);
-          return mock ? of(mock) : throwError(() => new Error('Estudiante no encontrado'));
-        })
-      );
+  /** GET /estudiantes/:id: perfil con historial de tutores. */
+  obtener(id: number): Observable<EstudianteDetalle> {
+    return this.http.get<EstudianteDetalle>(`${this.url}/${id}`);
   }
 
-  crearEstudiante(data: Partial<Estudiante>): Observable<Estudiante> {
-    return this.http
-      .post<Estudiante>(`${API_BASE}/api/estudiantes`, data)
-      .pipe(
-        catchError(() => {
-          const nuevoId = this.mockEstudiantes.length
-            ? Math.max(...this.mockEstudiantes.map((estudiante) => estudiante.id)) + 1
-            : 1;
-          const nuevo: Estudiante = {
-            id: nuevoId,
-            nombre: '',
-            matricula: '',
-            carrera: '',
-            grupo: '',
-            tutor: '',
-            promedio: 0,
-            asistencia: 0,
-            nivelRiesgo: 'bajo',
-            fotoUrl: '',
-            ...data,
-          };
-          this.mockEstudiantes.push(nuevo);
-          return of(nuevo);
-        })
-      );
+  /** POST /estudiantes (ADMINISTRADOR, COORDINADOR). */
+  crear(datos: CrearEstudiante): Observable<EstudianteDetalle> {
+    return this.http.post<EstudianteDetalle>(this.url, datos);
   }
 
-  // PATCH (no PUT): el formulario reutilizado de registro/edición solo administra
-  // un subconjunto de los campos de Estudiante (nombre, matricula, carrera, grupo,
-  // tutor). PATCH expresa correctamente una actualización parcial del recurso; PUT
-  // implicaría reemplazar toda la representación y dejaría indefinidos campos como
-  // promedio, asistencia, nivelRiesgo o fotoUrl que este formulario no gestiona.
-  actualizarEstudiante(id: number, data: Partial<Estudiante>): Observable<Estudiante> {
-    return this.http
-      .patch<Estudiante>(`${API_BASE}/api/estudiantes/${id}`, data)
-      .pipe(
-        catchError(() => {
-          const index = this.mockEstudiantes.findIndex((estudiante) => estudiante.id === id);
-          if (index === -1) {
-            return throwError(() => new Error('Estudiante no encontrado'));
-          }
-
-          const actualizado: Estudiante = { ...this.mockEstudiantes[index], ...data, id };
-          this.mockEstudiantes[index] = actualizado;
-          return of(actualizado);
-        })
-      );
+  /** PATCH /estudiantes/:id: edición parcial (no cambia tutor ni estado). */
+  actualizar(id: number, datos: ActualizarEstudiante): Observable<EstudianteDetalle> {
+    return this.http.patch<EstudianteDetalle>(`${this.url}/${id}`, datos);
   }
 
-  eliminarEstudiante(id: number): Observable<void> {
-    return this.http
-      .delete<void>(`${API_BASE}/api/estudiantes/${id}`)
-      .pipe(
-        catchError(() => {
-          const index = this.mockEstudiantes.findIndex((estudiante) => estudiante.id === id);
-          if (index === -1) {
-            return throwError(() => new Error('Estudiante no encontrado'));
-          }
+  /** PUT /estudiantes/:id/tutor: asigna, cambia o quita el tutor (queda en el historial). */
+  asignarTutor(id: number, datos: AsignarTutor): Observable<EstudianteDetalle> {
+    return this.http.put<EstudianteDetalle>(`${this.url}/${id}/tutor`, datos);
+  }
 
-          this.mockEstudiantes.splice(index, 1);
-          return of(undefined);
-        })
-      );
+  /** DELETE /estudiantes/:id: baja lógica (reversible con reactivar). */
+  darDeBaja(id: number): Observable<EstudianteDetalle> {
+    return this.http.delete<EstudianteDetalle>(`${this.url}/${id}`);
+  }
+
+  /** POST /estudiantes/:id/reactivar: vuelve a activo, sin tutor. */
+  reactivar(id: number): Observable<EstudianteDetalle> {
+    return this.http.post<EstudianteDetalle>(`${this.url}/${id}/reactivar`, {});
+  }
+
+  /** GET /estudiantes/:id/historial-academico. */
+  historialAcademico(id: number): Observable<HistorialAcademico> {
+    return this.http.get<HistorialAcademico>(`${this.url}/${id}/historial-academico`);
   }
 }

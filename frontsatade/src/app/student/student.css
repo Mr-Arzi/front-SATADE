@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Montserrat:wght@600&family=Poppins:wght@700&display=swap');
 
 :host {
   display: block;
@@ -880,5 +879,55 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 10px;
+  }
+}
+
+/* Notificaciones reales: cada alerta es un enlace a Alertas Tempranas. */
+a.notification-card {
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* ===== Leyenda «Nivel de Riesgo» =====
+   Con cuatro filtros la leyenda se partía en dos renglones. Ahora sus elementos
+   van siempre juntos a la derecha; si falta espacio, son los filtros los que
+   pasan a un segundo renglón. En pantallas pequeñas todo se apila. */
+.filters-row {
+  flex-wrap: nowrap;
+  align-items: flex-end;
+}
+
+.filters-left {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.filters-left .filter-select {
+  width: clamp(140px, 13vw, 200px);
+}
+
+.risk-legend {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  padding-bottom: 10px;
+}
+
+@media (max-width: 720px) {
+  .filters-row {
+    flex-wrap: wrap;
+  }
+
+  .filters-left,
+  .filters-left .filter-group,
+  .filters-left .filter-select {
+    width: 100%;
+  }
+
+  .risk-legend {
+    flex-wrap: wrap;
+    white-space: normal;
+    padding-bottom: 0;
   }
 }

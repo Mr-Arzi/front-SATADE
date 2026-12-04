@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Montserrat:wght@600&family=Poppins:wght@700&display=swap');
 
 :host {
   display: block;
@@ -951,3 +950,63 @@
 
 
 
+
+/* Notificaciones reales: cada alerta es un enlace a Alertas Tempranas. */
+a.notification-card {
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* La leyenda de nivel funciona como filtro: botones con el mismo aspecto de píldora. */
+button.risk-pill {
+  border: 0;
+  cursor: pointer;
+}
+
+button.risk-pill.inactive {
+  opacity: 0.4;
+}
+
+button.risk-pill:focus-visible {
+  outline: 2px solid #1d4ed8;
+  outline-offset: 2px;
+}
+
+/* Con más filtros, la barra pasa a dos renglones sin partir la leyenda. */
+.filters-bar {
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+
+.risk-level {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  margin-left: auto;
+  padding-bottom: 8px;
+}
+
+.filters-left .select-wrap {
+  width: 170px;
+}
+
+@media (max-width: 720px) {
+  .filters-left .select-wrap {
+    width: 100%;
+  }
+
+  .filters-left,
+  .filters-left .filter-group {
+    width: 100%;
+  }
+
+  .risk-level {
+    margin-left: 0;
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+}

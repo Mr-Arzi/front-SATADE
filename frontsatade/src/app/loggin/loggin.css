@@ -118,6 +118,10 @@
 .forgot-password {
   margin-top: 6px;
   display: inline-block;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
   font-family: 'Roboto', sans-serif;
   font-weight: 400;
   font-size: 11px;
@@ -127,6 +131,13 @@
 
 .forgot-password:hover {
   text-decoration: underline;
+}
+
+.forgot-help {
+  margin: 6px 0 0;
+  font-family: 'Roboto', sans-serif;
+  font-size: 11px;
+  color: #333;
 }
 
 /* ======= Brand esquina inferior derecha ======= */

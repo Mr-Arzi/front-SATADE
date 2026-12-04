@@ -30,7 +30,7 @@
             <path d="M12 22a2.3 2.3 0 0 0 2.2-2H9.8A2.3 2.3 0 0 0 12 22Z"></path>
             <path d="M18 16v-5a6 6 0 1 0-12 0v5l-2 2h16l-2-2Z"></path>
           </svg>
-          <span class="notification-dot" aria-hidden="true"></span>
+          <span class="notification-dot" aria-hidden="true" *ngIf="notificaciones.hayPendientes()"></span>
         </button>
 
         <div class="notifications-dropdown" *ngIf="isNotificationsOpen">
@@ -44,20 +44,28 @@
             </span>
           </div>
 
-          <div class="notification-card">
-            <span class="notification-symbol">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <circle cx="12" cy="12" r="9"></circle>
-                <path d="M12 8v4"></path>
-                <circle cx="12" cy="16" r="1"></circle>
-              </svg>
-            </span>
-            <div class="notification-text">
-              Se ha agregado un nuevo movimiento de alerta temprana en el alumno Eduardo Juarez
-            </div>
+          <div class="notification-card" *ngIf="notificaciones.cargando() && !notificaciones.alertas().length">
+            <div class="notification-text">Cargando...</div>
           </div>
 
-          <div class="notification-card">
+          <div class="notification-card" *ngIf="notificaciones.error()">
+            <div class="notification-text">No se pudieron cargar las alertas.</div>
+          </div>
+
+          <div
+            class="notification-card"
+            *ngIf="!notificaciones.cargando() && !notificaciones.error() && !notificaciones.alertas().length"
+          >
+            <div class="notification-text">No hay alertas abiertas.</div>
+          </div>
+
+          <a
+            class="notification-card"
+            *ngFor="let alerta of notificaciones.alertas()"
+            routerLink="/alertas"
+            [queryParams]="{ alerta: alerta.id }"
+            (click)="closeNotifications()"
+          >
             <span class="notification-symbol">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <circle cx="12" cy="12" r="9"></circle>
@@ -66,7 +74,13 @@
               </svg>
             </span>
             <div class="notification-text">
-              Se ha agregado un nuevo movimiento de seguimiento en la alumna Romina Lara
+              Alerta abierta ({{ alerta.nivel | titlecase }}): {{ alerta.estudiante.nombre }} — {{ alerta.motivo }}
+            </div>
+          </a>
+
+          <div class="notification-card" *ngIf="notificaciones.total() > notificaciones.alertas().length">
+            <div class="notification-text">
+              Y {{ notificaciones.total() - notificaciones.alertas().length }} más en Alertas Tempranas.
             </div>
           </div>
         </div>
@@ -79,10 +93,10 @@
           aria-haspopup="true"
           [attr.aria-expanded]="isUserMenuOpen"
         >
-          <span class="user-avatar">JG</span>
+          <span class="user-avatar">{{ usuario?.iniciales }}</span>
           <span class="user-meta">
-            <span class="user-name">Jesús Galván</span>
-            <span class="user-role">Administrador</span>
+            <span class="user-name">{{ usuario?.nombre }}</span>
+            <span class="user-role">{{ rolUsuario }}</span>
           </span>
           <span class="chevron" aria-hidden="true">
             <svg viewBox="0 0 24 24">
@@ -93,8 +107,8 @@
 
         <div class="user-dropdown" *ngIf="isUserMenuOpen">
           <div class="user-dropdown-header">
-            <div class="user-dropdown-name">Jesús Galván</div>
-            <div class="user-dropdown-role">Administrador</div>
+            <div class="user-dropdown-name">{{ usuario?.nombre }}</div>
+            <div class="user-dropdown-role">{{ rolUsuario }}</div>
           </div>
           <button class="user-dropdown-item" (click)="cerrarSesion()">
             Cerrar sesión
@@ -150,6 +164,17 @@
           <span>Alertas<br>Tempranas</span>
         </button>
 
+        <button class="menu-item active" routerLink="/registro-intervenciones">
+          <span class="menu-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 4h6v3H9z"></path>
+              <path d="M7 6H5v14h14V6h-2"></path>
+              <path d="m9 14 2 2 4-4"></path>
+            </svg>
+          </span>
+          <span>Intervenciones</span>
+        </button>
+
         <button class="menu-item" routerLink="/reportes">
           <span class="menu-icon">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -191,46 +216,397 @@
 
           <div class="student-info">
             <span class="label">Estudiante:</span>
-            <span class="value" *ngIf="estudianteId">ID {{ estudianteId }}</span>
-            <span class="value" *ngIf="!estudianteId">Sin seleccionar</span>
+            <ng-container *ngIf="estudianteId">
+              <span class="value" *ngIf="estudiante">
+                <a [routerLink]="['/perfil-estudiante', estudiante.id]">{{ estudiante.nombre }}</a>
+                · {{ estudiante.matricula }} · {{ estudiante.carrera.nombre }} · Grupo {{ estudiante.grupo }}
+                <ng-container *ngIf="!estudiante.activo"> · Dado de baja</ng-container>
+              </span>
+              <span class="value" *ngIf="!estudiante && !errorEstudiante">Cargando...</span>
+              <span class="value form-error" *ngIf="errorEstudiante">{{ errorEstudiante }}</span>
+              <button type="button" class="link-button" (click)="verTodas()">Ver todas las intervenciones</button>
+            </ng-container>
+            <span class="value" *ngIf="!estudianteId">Todos los estudiantes a tu alcance</span>
           </div>
+
+          <div class="registro-top">
+            <div class="filters-left">
+              <div class="filter-group" *ngIf="!estudianteId">
+                <label class="filter-label" for="buscarIntervencion">Buscar</label>
+                <div class="select-wrap">
+                  <input class="filter-select" id="buscarIntervencion" type="search" placeholder="Nombre o matrícula"
+                         [(ngModel)]="busqueda" (keyup.enter)="aplicarFiltros()" (search)="aplicarFiltros()" />
+                </div>
+              </div>
+              <div class="filter-group">
+                <label class="filter-label" for="filtroEstado">Estado</label>
+                <div class="select-wrap">
+                  <select class="filter-select" id="filtroEstado" [(ngModel)]="filtroEstado" (ngModelChange)="aplicarFiltros()">
+                    <option [ngValue]="null">Todos</option>
+                    <option *ngFor="let e of estados" [ngValue]="e">{{ etiquetaEstado[e] }}</option>
+                  </select>
+                  <span class="select-chevron"></span>
+                </div>
+              </div>
+              <div class="filter-group">
+                <label class="filter-label" for="filtroTipo">Tipo</label>
+                <div class="select-wrap">
+                  <select class="filter-select" id="filtroTipo" [(ngModel)]="filtroTipo" (ngModelChange)="aplicarFiltros()">
+                    <option [ngValue]="null">Todos</option>
+                    <option *ngFor="let t of tipos" [ngValue]="t.id">{{ t.nombre }}</option>
+                  </select>
+                  <span class="select-chevron"></span>
+                </div>
+              </div>
+              <div class="filter-group">
+                <label class="filter-label" for="filtroResultado">Resultado</label>
+                <div class="select-wrap">
+                  <select class="filter-select" id="filtroResultado" [(ngModel)]="filtroResultado" (ngModelChange)="aplicarFiltros()">
+                    <option [ngValue]="null">Todos</option>
+                    <option *ngFor="let r of resultados" [ngValue]="r">{{ etiquetaResultado[r] }}</option>
+                  </select>
+                  <span class="select-chevron"></span>
+                </div>
+              </div>
+            </div>
+
+            <button class="btn-assign-primary" type="button" (click)="abrirCrear()" [disabled]="!puedeRegistrar"
+                    [title]="puedeRegistrar ? '' : 'El estudiante está dado de baja'">
+              <span class="btn-icon">+</span>
+              Registrar intervención
+            </button>
+          </div>
+
+          <p class="form-success" *ngIf="mensaje" role="status">{{ mensaje }}</p>
+          <p class="form-error" *ngIf="errorCarga" role="alert">{{ errorCarga }}</p>
+          <p class="form-error" *ngIf="errorCatalogos">{{ errorCatalogos }}</p>
 
           <!-- Tabla -->
           <div class="registro-table-wrapper">
             <div class="table-loading" *ngIf="cargando">Cargando...</div>
-            <table class="registro-table" *ngIf="!cargando">
+            <div class="table-loading" *ngIf="!cargando && !errorCarga && intervenciones.length === 0">
+              No hay intervenciones registradas con estos filtros.
+            </div>
+            <table class="registro-table" *ngIf="!cargando && intervenciones.length > 0">
               <thead>
                 <tr>
                   <th>Fecha</th>
+                  <th *ngIf="!estudianteId">Estudiante</th>
                   <th>Intervención realizada</th>
                   <th>Responsable</th>
+                  <th>Estado</th>
                   <th>Notas</th>
+                  <th>Acciones</th>
                 </tr>
               </thead>
               <tbody>
                 <tr *ngFor="let item of intervenciones">
-                  <td>{{ item.fecha }}</td>
-                  <td>{{ item.tipo }}</td>
-                  <td>{{ item.responsable }}</td>
-                  <td>{{ item.notas }}</td>
+                  <td class="nowrap">
+                    {{ item.fechaProgramada | date: 'dd/MM/yyyy' : 'UTC' }}
+                    <span class="cell-sub" *ngIf="item.fechaRealizada">Realizada: {{ item.fechaRealizada | date: 'dd/MM/yyyy' : 'UTC' }}</span>
+                  </td>
+                  <td *ngIf="!estudianteId">
+                    <span class="name-stack">
+                      <a [routerLink]="['/registro-intervenciones']" [queryParams]="{ estudianteId: item.estudiante.id }">{{ item.estudiante.nombre }}</a>
+                      <span class="cell-sub">{{ item.estudiante.matricula }} · {{ item.estudiante.grupo }}</span>
+                    </span>
+                  </td>
+                  <td>
+                    {{ item.tipo.nombre }}
+                    <span class="cell-sub" *ngIf="item.alerta">Por alerta: {{ item.alerta.motivo }}</span>
+                  </td>
+                  <td>{{ responsableDe(item) }}</td>
+                  <td>
+                    <span class="state-badge" [ngClass]="'estado-' + item.estado">{{ etiquetaEstado[item.estado] }}</span>
+                    <span class="cell-sub" *ngIf="item.resultado">{{ etiquetaResultado[item.resultado] }}</span>
+                  </td>
+                  <td>{{ item.descripcion ?? '—' }}</td>
+                  <td class="actions-cell">
+                    <button type="button" class="row-action" (click)="verDetalle(item.id)">
+                      Ver / seguimiento ({{ item.totalSeguimientos }})
+                    </button>
+                  </td>
                 </tr>
               </tbody>
             </table>
           </div>
 
           <div class="table-footer">
-            <span class="results-text">Mostrando 1 - 12 de 12 resultados</span>
-            <div class="pagination">
-              <button class="page-btn" aria-label="Anterior">‹</button>
-              <button class="page-number active">1</button>
-              <button class="page-number">2</button>
-              <button class="page-number">3</button>
-              <span class="page-ellipsis">…</span>
-              <button class="page-btn" aria-label="Siguiente">›</button>
+            <span class="results-text">{{ textoResultados }}</span>
+            <div class="pagination" *ngIf="(meta?.totalPages ?? 0) > 1">
+              <button class="page-btn" aria-label="Anterior" (click)="irAPagina(pagina - 1)" [disabled]="pagina <= 1">‹</button>
+              <button class="page-number" *ngFor="let p of paginasVisibles" [class.active]="p === pagina" (click)="irAPagina(p)">{{ p }}</button>
+              <span class="page-ellipsis" *ngIf="hayPaginasOcultas">…</span>
+              <button class="page-btn" aria-label="Siguiente" (click)="irAPagina(pagina + 1)"
+                      [disabled]="pagina >= (meta?.totalPages ?? 1)">›</button>
             </div>
           </div>
 
         </section>
+      </div>
+
+      <!-- === REGISTRAR INTERVENCIÓN === -->
+      <div class="intervention-backdrop" *ngIf="showCrear" (click)="cerrarCrear()" (keydown.escape)="cerrarCrear()">
+        <div class="intervention-modal detail-modal" role="dialog" aria-modal="true" aria-labelledby="tituloCrear"
+             (click)="$event.stopPropagation()" (keydown.enter)="$event.stopPropagation()">
+          <div class="intervention-header">
+            <h2 id="tituloCrear">Registrar intervención</h2>
+            <span class="student-tag">Se registra como programada; después puedes cambiar su estado.</span>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group wide" *ngIf="!estudiante">
+              <label for="buscarEstudiante">Estudiante:</label>
+              <input class="select-field" id="buscarEstudiante" type="search" placeholder="Buscar por nombre o matrícula"
+                     [(ngModel)]="busquedaEstudiante" (ngModelChange)="buscarEstudiante($event)" />
+              <div class="select-wrap">
+                <select class="select-field" aria-label="Estudiante" [ngModel]="estudianteNueva"
+                        (ngModelChange)="seleccionarEstudiante($event)" [compareWith]="mismoEstudiante">
+                  <option [ngValue]="null" disabled>
+                    {{ buscandoEstudiantes ? 'Buscando...' : opcionesEstudiantes.length ? 'Seleccionar' : 'Sin coincidencias' }}
+                  </option>
+                  <option *ngFor="let e of opcionesEstudiantes" [ngValue]="e">{{ e.nombre }} ({{ e.matricula }})</option>
+                </select>
+                <span class="select-chevron"></span>
+              </div>
+            </div>
+            <div class="form-group wide" *ngIf="estudiante">
+              <label>Estudiante:</label>
+              <span>{{ estudiante.nombre }} ({{ estudiante.matricula }})</span>
+            </div>
+
+            <div class="form-group">
+              <label for="tipoNueva">Tipo de intervención:</label>
+              <div class="select-wrap">
+                <select class="select-field" id="tipoNueva" [(ngModel)]="form.tipoId">
+                  <option [ngValue]="null" disabled>Seleccionar</option>
+                  <option *ngFor="let t of tipos" [ngValue]="t.id">{{ t.nombre }}</option>
+                </select>
+                <span class="select-chevron"></span>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="fechaNueva">Definir fecha:</label>
+              <input type="date" class="select-field" id="fechaNueva" [(ngModel)]="form.fechaProgramada" />
+            </div>
+
+            <div class="form-group">
+              <label for="modoNueva">Responsable:</label>
+              <div class="select-wrap">
+                <select class="select-field" id="modoNueva" [(ngModel)]="form.modoResponsable">
+                  <option value="usuario">Usuario de SATADE</option>
+                  <option value="externo">Responsable externo</option>
+                </select>
+                <span class="select-chevron"></span>
+              </div>
+            </div>
+
+            <div class="form-group" *ngIf="form.modoResponsable === 'usuario'">
+              <label for="responsableNueva">Usuario responsable:</label>
+              <div class="select-wrap">
+                <select class="select-field" id="responsableNueva" [(ngModel)]="form.responsableId">
+                  <option [ngValue]="null" disabled>Seleccionar</option>
+                  <option *ngFor="let r of responsables" [ngValue]="r.id">{{ r.nombre }} - {{ r.rol | titlecase }}</option>
+                </select>
+                <span class="select-chevron"></span>
+              </div>
+            </div>
+
+            <div class="form-group" *ngIf="form.modoResponsable === 'externo'">
+              <label for="externoNueva">Nombre o área:</label>
+              <input class="select-field" id="externoNueva" maxlength="150" placeholder="p. ej. Departamento de Psicología"
+                     [(ngModel)]="form.responsableExterno" />
+            </div>
+
+            <div class="form-group wide">
+              <label for="alertaNueva">Alerta relacionada (opcional):</label>
+              <div class="select-wrap">
+                <select class="select-field" id="alertaNueva" [(ngModel)]="form.alertaId" [disabled]="!estudianteNueva">
+                  <option [ngValue]="null">Sin alerta</option>
+                  <option *ngFor="let a of alertasEstudiante" [ngValue]="a.id">
+                    {{ a.fechaGeneracion | date: 'dd/MM/yyyy' }} · {{ a.motivo }} ({{ etiquetaEstadoAlerta[a.estado] }})
+                  </option>
+                </select>
+                <span class="select-chevron"></span>
+              </div>
+            </div>
+
+            <div class="form-group wide">
+              <label for="notasNueva">Notas (opcional):</label>
+              <textarea class="select-field textarea-field" id="notasNueva" rows="2" maxlength="2000" [(ngModel)]="form.descripcion"></textarea>
+            </div>
+          </div>
+
+          <p class="form-error" *ngIf="errorGuardado" role="alert">{{ errorGuardado }}</p>
+
+          <div class="form-actions">
+            <button type="button" class="btn-save" (click)="guardar()" [disabled]="guardando">
+              <span class="btn-action-icon">⬇</span> {{ guardando ? 'Guardando...' : 'Guardar' }}
+            </button>
+            <button type="button" class="btn-cancel" (click)="cerrarCrear()">
+              <span class="btn-action-icon">✖</span> Cancelar
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- === DETALLE Y SEGUIMIENTO === -->
+      <div class="intervention-backdrop" *ngIf="showDetalle" (click)="cerrarDetalle()" (keydown.escape)="cerrarDetalle()">
+        <div class="intervention-modal detail-modal" role="dialog" aria-modal="true" aria-labelledby="tituloDetalle"
+             (click)="$event.stopPropagation()" (keydown.enter)="$event.stopPropagation()">
+          <div class="intervention-header">
+            <h2 id="tituloDetalle">Intervención</h2>
+            <span class="student-tag" *ngIf="detalle">
+              {{ detalle.estudiante.nombre }} · {{ detalle.estudiante.matricula }} · {{ detalle.estudiante.carrera.nombre }}
+            </span>
+          </div>
+
+          <div class="table-loading" *ngIf="cargandoDetalle">Cargando...</div>
+          <p class="form-error" *ngIf="errorDetalle">{{ errorDetalle }}</p>
+
+          <ng-container *ngIf="detalle">
+            <dl class="detail-grid" *ngIf="!editando">
+              <div><dt>Tipo</dt><dd>{{ detalle.tipo.nombre }}</dd></div>
+              <div><dt>Estado</dt><dd><span class="state-badge" [ngClass]="'estado-' + detalle.estado">{{ etiquetaEstado[detalle.estado] }}</span></dd></div>
+              <div><dt>Fecha programada</dt><dd>{{ detalle.fechaProgramada | date: 'dd/MM/yyyy' : 'UTC' }}</dd></div>
+              <div><dt>Fecha realizada</dt><dd>{{ detalle.fechaRealizada ? (detalle.fechaRealizada | date: 'dd/MM/yyyy' : 'UTC') : '—' }}</dd></div>
+              <div><dt>Resultado</dt><dd>{{ detalle.resultado ? etiquetaResultado[detalle.resultado] : '—' }}</dd></div>
+              <div><dt>Responsable</dt><dd>{{ responsableDe(detalle) }}<ng-container *ngIf="detalle.responsableExterno"> (externo)</ng-container></dd></div>
+              <div><dt>Registrada por</dt><dd>{{ detalle.registradoPor.nombre }}</dd></div>
+              <div><dt>Alerta</dt><dd>
+                <a *ngIf="detalle.alerta" routerLink="/alertas" [queryParams]="{ alerta: detalle.alerta.id }">{{ detalle.alerta.motivo }}</a>
+                <span *ngIf="!detalle.alerta">—</span>
+              </dd></div>
+              <div class="wide"><dt>Notas</dt><dd>{{ detalle.descripcion ?? '—' }}</dd></div>
+            </dl>
+
+            <!-- Edición (solo programadas o en proceso) -->
+            <section class="detail-section" *ngIf="editando">
+              <h3>Editar datos</h3>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="tipoEdicion">Tipo:</label>
+                  <div class="select-wrap">
+                    <select class="select-field" id="tipoEdicion" [(ngModel)]="edicion.tipoId">
+                      <option *ngFor="let t of tipos" [ngValue]="t.id">{{ t.nombre }}</option>
+                    </select>
+                    <span class="select-chevron"></span>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="fechaEdicion">Fecha programada:</label>
+                  <input type="date" class="select-field" id="fechaEdicion" [(ngModel)]="edicion.fechaProgramada" />
+                </div>
+                <div class="form-group">
+                  <label for="modoEdicion">Responsable:</label>
+                  <div class="select-wrap">
+                    <select class="select-field" id="modoEdicion" [(ngModel)]="edicion.modoResponsable">
+                      <option value="usuario">Usuario de SATADE</option>
+                      <option value="externo">Responsable externo</option>
+                    </select>
+                    <span class="select-chevron"></span>
+                  </div>
+                </div>
+                <div class="form-group" *ngIf="edicion.modoResponsable === 'usuario'">
+                  <label for="responsableEdicion">Usuario responsable:</label>
+                  <div class="select-wrap">
+                    <select class="select-field" id="responsableEdicion" [(ngModel)]="edicion.responsableId">
+                      <option [ngValue]="null" disabled>Seleccionar</option>
+                      <option *ngFor="let r of responsables" [ngValue]="r.id">{{ r.nombre }} - {{ r.rol | titlecase }}</option>
+                    </select>
+                    <span class="select-chevron"></span>
+                  </div>
+                </div>
+                <div class="form-group" *ngIf="edicion.modoResponsable === 'externo'">
+                  <label for="externoEdicion">Nombre o área:</label>
+                  <input class="select-field" id="externoEdicion" maxlength="150" [(ngModel)]="edicion.responsableExterno" />
+                </div>
+                <div class="form-group wide">
+                  <label for="notasEdicion">Notas:</label>
+                  <textarea class="select-field textarea-field" id="notasEdicion" rows="2" maxlength="2000" [(ngModel)]="edicion.descripcion"></textarea>
+                </div>
+              </div>
+              <p class="form-error" *ngIf="errorEdicion" role="alert">{{ errorEdicion }}</p>
+              <div class="form-actions">
+                <button type="button" class="btn-save" (click)="guardarEdicion()" [disabled]="guardandoEdicion">
+                  <span class="btn-action-icon">⬇</span> Guardar cambios
+                </button>
+                <button type="button" class="btn-secondary" (click)="editando = false">Descartar</button>
+              </div>
+            </section>
+
+            <section class="detail-section">
+              <h3>Seguimiento</h3>
+              <p class="cell-sub" *ngIf="detalle.seguimientos.length === 0">Sin notas de seguimiento.</p>
+              <ol class="detail-list" *ngIf="detalle.seguimientos.length > 0">
+                <li *ngFor="let s of detalle.seguimientos">
+                  <strong>{{ s.fecha | date: 'dd/MM/yyyy HH:mm' }}</strong> · {{ s.registradoPor.nombre }}: {{ s.descripcion }}
+                </li>
+              </ol>
+              <div class="form-group wide seguimiento-nuevo">
+                <label for="nuevoSeguimiento">Nueva nota:</label>
+                <textarea class="select-field textarea-field" id="nuevoSeguimiento" rows="2" maxlength="2000"
+                          [(ngModel)]="nuevoSeguimiento"></textarea>
+              </div>
+              <p class="form-error" *ngIf="errorSeguimiento" role="alert">{{ errorSeguimiento }}</p>
+              <div class="form-actions">
+                <button type="button" class="btn-save" (click)="agregarSeguimiento()" [disabled]="guardandoSeguimiento">
+                  <span class="btn-action-icon">⬇</span> Agregar nota
+                </button>
+              </div>
+            </section>
+
+            <section class="detail-section" *ngIf="estadosDisponibles.length > 0">
+              <h3>{{ detalle.estado === 'REALIZADA' ? 'Corregir fecha o resultado' : 'Cambiar estado' }}</h3>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="nuevoEstado">Estado:</label>
+                  <div class="select-wrap">
+                    <select class="select-field" id="nuevoEstado" [(ngModel)]="nuevoEstado">
+                      <option value="" disabled>Seleccionar</option>
+                      <option *ngFor="let e of estadosDisponibles" [value]="e">{{ etiquetaEstado[e] }}</option>
+                    </select>
+                    <span class="select-chevron"></span>
+                  </div>
+                </div>
+                <ng-container *ngIf="nuevoEstado === 'REALIZADA'">
+                  <div class="form-group">
+                    <label for="fechaRealizada">Fecha de realización:</label>
+                    <input type="date" class="select-field" id="fechaRealizada" [max]="hoy" [(ngModel)]="fechaRealizada" />
+                  </div>
+                  <div class="form-group">
+                    <label for="resultado">Resultado:</label>
+                    <div class="select-wrap">
+                      <select class="select-field" id="resultado" [(ngModel)]="resultado">
+                        <option value="">Sin registrar</option>
+                        <option *ngFor="let r of resultados" [value]="r">{{ etiquetaResultado[r] }}</option>
+                      </select>
+                      <span class="select-chevron"></span>
+                    </div>
+                  </div>
+                </ng-container>
+                <div class="form-group">
+                  <label for="comentarioEstado">Comentario (opcional):</label>
+                  <input class="select-field" id="comentarioEstado" maxlength="1000" [(ngModel)]="comentarioEstado" />
+                </div>
+              </div>
+              <p class="form-error" *ngIf="errorEstado" role="alert">{{ errorEstado }}</p>
+              <div class="form-actions">
+                <button type="button" class="btn-save" (click)="guardarEstado()" [disabled]="guardandoEstado || !nuevoEstado">
+                  <span class="btn-action-icon">⬇</span> Guardar estado
+                </button>
+              </div>
+            </section>
+          </ng-container>
+
+          <div class="form-actions wrap">
+            <button type="button" class="btn-secondary" *ngIf="detalle && !esFinal && !editando" (click)="iniciarEdicion()">Editar datos</button>
+            <button type="button" class="btn-cancel" (click)="cerrarDetalle()">
+              <span class="btn-action-icon">✖</span> Cerrar
+            </button>
+          </div>
+        </div>
       </div>
     </main>
   </div>
@@ -260,13 +636,14 @@
       <div class="about-text">
         <p>
           <strong>SATADE</strong> es un Sistema de Alerta Temprana contra la
-          Deserción Escolar que utiliza el análisis de datos y modelos de
-          Inteligencia Artificial para identificar estudiantes con riesgo de
-          abandonar sus estudios.
+          Deserción Escolar que concentra la información académica y el seguimiento
+          de los estudiantes para identificar a quienes están en riesgo de
+          abandonar sus estudios. El modelo predictivo de riesgo está previsto
+          para una etapa posterior.
         </p>
         <p>
-          La plataforma analiza información académica, socioeconómica y de
-          asistencia para generar alertas preventivas, permitiendo que tutores,
+          La plataforma registra información académica, de asistencia y alertas
+          preventivas, permitiendo que tutores,
           orientadores y coordinadores educativos intervengan a tiempo mediante
           apoyo académico, psicológico o económico.
         </p>

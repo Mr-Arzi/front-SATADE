@@ -30,7 +30,7 @@
             <path d="M12 22a2.3 2.3 0 0 0 2.2-2H9.8A2.3 2.3 0 0 0 12 22Z"></path>
             <path d="M18 16v-5a6 6 0 1 0-12 0v5l-2 2h16l-2-2Z"></path>
           </svg>
-          <span class="notification-dot" aria-hidden="true"></span>
+          <span class="notification-dot" aria-hidden="true" *ngIf="notificaciones.hayPendientes()"></span>
         </button>
 
         <div class="notifications-dropdown" *ngIf="isNotificationsOpen">
@@ -44,20 +44,28 @@
             </span>
           </div>
 
-          <div class="notification-card">
-            <span class="notification-symbol">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <circle cx="12" cy="12" r="9"></circle>
-                <path d="M12 8v4"></path>
-                <circle cx="12" cy="16" r="1"></circle>
-              </svg>
-            </span>
-            <div class="notification-text">
-              Se ha agregado un nuevo movimiento de alerta temprana en el alumno Eduardo Juarez
-            </div>
+          <div class="notification-card" *ngIf="notificaciones.cargando() && !notificaciones.alertas().length">
+            <div class="notification-text">Cargando...</div>
           </div>
 
-          <div class="notification-card">
+          <div class="notification-card" *ngIf="notificaciones.error()">
+            <div class="notification-text">No se pudieron cargar las alertas.</div>
+          </div>
+
+          <div
+            class="notification-card"
+            *ngIf="!notificaciones.cargando() && !notificaciones.error() && !notificaciones.alertas().length"
+          >
+            <div class="notification-text">No hay alertas abiertas.</div>
+          </div>
+
+          <a
+            class="notification-card"
+            *ngFor="let alerta of notificaciones.alertas()"
+            routerLink="/alertas"
+            [queryParams]="{ alerta: alerta.id }"
+            (click)="closeNotifications()"
+          >
             <span class="notification-symbol">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <circle cx="12" cy="12" r="9"></circle>
@@ -66,7 +74,13 @@
               </svg>
             </span>
             <div class="notification-text">
-              Se ha agregado un nuevo movimiento de seguimiento en la alumna Romina Lara
+              Alerta abierta ({{ alerta.nivel | titlecase }}): {{ alerta.estudiante.nombre }} — {{ alerta.motivo }}
+            </div>
+          </a>
+
+          <div class="notification-card" *ngIf="notificaciones.total() > notificaciones.alertas().length">
+            <div class="notification-text">
+              Y {{ notificaciones.total() - notificaciones.alertas().length }} más en Alertas Tempranas.
             </div>
           </div>
         </div>
@@ -79,10 +93,10 @@
           aria-haspopup="true"
           [attr.aria-expanded]="isUserMenuOpen"
         >
-          <span class="user-avatar">JG</span>
+          <span class="user-avatar">{{ usuario?.iniciales }}</span>
           <span class="user-meta">
-            <span class="user-name">Jesús Galván</span>
-            <span class="user-role">Administrador</span>
+            <span class="user-name">{{ usuario?.nombre }}</span>
+            <span class="user-role">{{ rolUsuario }}</span>
           </span>
           <span class="chevron" aria-hidden="true">
             <svg viewBox="0 0 24 24">
@@ -93,8 +107,8 @@
 
         <div class="user-dropdown" *ngIf="isUserMenuOpen">
           <div class="user-dropdown-header">
-            <div class="user-dropdown-name">Jesús Galván</div>
-            <div class="user-dropdown-role">Administrador</div>
+            <div class="user-dropdown-name">{{ usuario?.nombre }}</div>
+            <div class="user-dropdown-role">{{ rolUsuario }}</div>
           </div>
           <button class="user-dropdown-item" (click)="cerrarSesion()">
             Cerrar sesión
@@ -142,6 +156,17 @@
             </svg>
           </span>
           <span>Alertas<br>Tempranas</span>
+        </button>
+
+        <button class="menu-item" routerLink="/registro-intervenciones">
+          <span class="menu-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 4h6v3H9z"></path>
+              <path d="M7 6H5v14h14V6h-2"></path>
+              <path d="m9 14 2 2 4-4"></path>
+            </svg>
+          </span>
+          <span>Intervenciones</span>
         </button>
 
         <button class="menu-item" routerLink="/reportes">
@@ -194,7 +219,7 @@
                     </svg>
                   </div>
                 </div>
-                <span class="photo-caption">Subir Foto</span>
+                <span class="photo-caption">Carga de foto no disponible</span>
               </div>
 
               <div class="form-panel">
@@ -217,7 +242,7 @@
                     </span>
                   </div>
                   <span class="field-error" *ngIf="campoInvalido('nombre')">
-                    El nombre es obligatorio (mínimo 3 caracteres).
+                    El nombre es obligatorio (entre 3 y 150 caracteres).
                   </span>
                 </div>
 
@@ -237,7 +262,7 @@
                     </span>
                   </div>
                   <span class="field-error" *ngIf="campoInvalido('matricula')">
-                    La matrícula es obligatoria.
+                    La matrícula es obligatoria (letras, dígitos y guiones; máximo 20).
                   </span>
                 </div>
               </div>
@@ -249,11 +274,11 @@
                 <div class="field-group">
                   <label class="field-label">Carrera</label>
                   <div class="field-control has-caret">
-                    <select class="field-input" formControlName="carrera">
-                      <option value="">Carrera</option>
-                      <option>Ingeniería eléctrica</option>
-                      <option>Ingeniería de software</option>
-                      <option>Ingeniería Química</option>
+                    <select class="field-input" formControlName="carreraId">
+                      <option [ngValue]="null">Carrera</option>
+                      <option *ngFor="let carrera of carreras" [ngValue]="carrera.id">
+                        {{ carrera.nombre }}
+                      </option>
                     </select>
                     <span class="input-caret">
                       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -261,7 +286,7 @@
                       </svg>
                     </span>
                   </div>
-                  <span class="field-error" *ngIf="campoInvalido('carrera')">
+                  <span class="field-error" *ngIf="campoInvalido('carreraId')">
                     Selecciona una carrera.
                   </span>
                 </div>
@@ -269,12 +294,19 @@
                 <div class="field-group">
                   <label class="field-label">Grupo</label>
                   <div class="field-control has-caret">
-                    <select class="field-input" formControlName="grupo">
-                      <option value="">Grupo</option>
-                      <option>101</option>
-                      <option>102</option>
-                      <option>201</option>
-                    </select>
+                    <!-- Texto libre con sugerencias: el backend no tiene catálogo cerrado de grupos. -->
+                    <input
+                      class="field-input"
+                      type="text"
+                      placeholder="Grupo"
+                      maxlength="20"
+                      autocomplete="off"
+                      list="gruposSugeridos"
+                      formControlName="grupo"
+                    />
+                    <datalist id="gruposSugeridos">
+                      <option *ngFor="let grupo of gruposSugeridos" [value]="grupo"></option>
+                    </datalist>
                     <span class="input-caret">
                       <svg viewBox="0 0 24 24" aria-hidden="true">
                         <path d="m6 9 6 6 6-6"></path>
@@ -282,18 +314,18 @@
                     </span>
                   </div>
                   <span class="field-error" *ngIf="campoInvalido('grupo')">
-                    Selecciona un grupo.
+                    Escribe o selecciona un grupo (letras, dígitos, espacios y guiones; máximo 20).
                   </span>
                 </div>
 
                 <div class="field-group">
                   <label class="field-label">Tutor</label>
                   <div class="field-control has-caret">
-                    <select class="field-input" formControlName="tutor">
-                      <option value="">Tutor</option>
-                      <option>Rosa Martinez</option>
-                      <option>Victor Salinas</option>
-                      <option>Andrea Cruz</option>
+                    <select class="field-input" formControlName="tutorId">
+                      <option [ngValue]="null">Sin tutor asignado</option>
+                      <option *ngFor="let tutor of tutores" [ngValue]="tutor.id">
+                        {{ tutor.nombre }}
+                      </option>
                     </select>
                     <span class="input-caret">
                       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -301,21 +333,19 @@
                       </svg>
                     </span>
                   </div>
-                  <span class="field-error" *ngIf="campoInvalido('tutor')">
-                    Selecciona un tutor.
-                  </span>
                 </div>
               </div>
             </div>
 
-            <p class="form-error" *ngIf="errorGuardado">{{ errorGuardado }}</p>
+            <p class="form-error" *ngIf="errorCatalogos" role="alert">{{ errorCatalogos }}</p>
+            <p class="form-error" *ngIf="errorGuardado" role="alert">{{ errorGuardado }}</p>
             <p class="form-success" *ngIf="exitoGuardado">
               {{ modoEdicion ? 'Estudiante actualizado correctamente.' : 'Estudiante registrado correctamente.' }}
               Regresando al listado...
             </p>
 
             <div class="form-actions">
-              <button class="action-btn save-btn" type="submit" [disabled]="guardando">
+              <button class="action-btn save-btn" type="submit" [disabled]="guardando || edicionBloqueada">
                 <span class="action-icon">
                   <svg viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M5 20h14a1 1 0 0 0 1-1V8l-4-4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1Z"></path>
@@ -354,13 +384,14 @@
       <div class="about-text">
         <p>
           <strong>SATADE</strong> es un Sistema de Alerta Temprana contra la
-          Deserción Escolar que utiliza el análisis de datos y modelos de
-          Inteligencia Artificial para identificar estudiantes con riesgo de
-          abandonar sus estudios.
+          Deserción Escolar que concentra la información académica y el seguimiento
+          de los estudiantes para identificar a quienes están en riesgo de
+          abandonar sus estudios. El modelo predictivo de riesgo está previsto
+          para una etapa posterior.
         </p>
         <p>
-          La plataforma analiza información académica, socioeconómica y de
-          asistencia para generar alertas preventivas, permitiendo que tutores,
+          La plataforma registra información académica, de asistencia y alertas
+          preventivas, permitiendo que tutores,
           orientadores y coordinadores educativos intervengan a tiempo mediante
           apoyo académico, psicológico o económico.
         </p>
