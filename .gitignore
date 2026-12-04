@@ -22,3 +22,12 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Registros y PID de ./iniciar-satade.sh
+.satade/
+
+# Variables de entorno y secretos: nunca versionar (los archivos de ejemplo sí)
+.env
+.env.*
+!.env.example
+.credenciales-prueba.json
