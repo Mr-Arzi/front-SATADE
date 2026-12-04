@@ -58,4 +58,22 @@ export class CatalogosService {
       orderBy: { nombre: 'asc' },
     });
   }
+
+  /** Tipos de intervención activos. */
+  tiposIntervencion(): Promise<{ id: number; nombre: string }[]> {
+    return this.prisma.tipoIntervencion.findMany({
+      where: { activo: true },
+      select: { id: true, nombre: true },
+      orderBy: { nombre: 'asc' },
+    });
+  }
+
+  /** Usuarios activos que pueden responsabilizarse de una intervención (sin correo). */
+  responsables(): Promise<{ id: number; nombre: string; rol: Rol }[]> {
+    return this.prisma.usuario.findMany({
+      where: { activo: true },
+      select: { id: true, nombre: true, rol: true },
+      orderBy: { nombre: 'asc' },
+    });
+  }
 }

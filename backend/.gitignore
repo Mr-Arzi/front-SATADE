@@ -28,3 +28,6 @@ Thumbs.db
 
 # Cliente de Prisma generado (npm install / npm run prisma:generate)
 src/generated/
+
+# Contraseñas de las cuentas de prueba locales (generadas para la validación; nunca versionar)
+.credenciales-prueba.json

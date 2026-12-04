@@ -2,7 +2,9 @@
 
 API REST de SATADE: identificación de estudiantes con riesgo de abandono escolar y seguimiento de intervenciones. Construida con NestJS 12 y TypeScript en modo estricto.
 
-> Estado: **Bloque 6**. Base técnica, persistencia con PostgreSQL + Prisma 7 (5 migraciones y seed de desarrollo), autenticación JWT con Argon2id, autorización por roles, gestión de estudiantes e información académica (periodos, inscripciones, calificaciones, asistencias e historial).
+> Estado: base técnica, persistencia con PostgreSQL + Prisma 7 (5 migraciones y seed de desarrollo), autenticación JWT con Argon2id, autorización por roles, gestión de estudiantes, información académica (periodos, inscripciones, calificaciones, asistencias e historial) y **seguimiento**: alertas, intervenciones, dashboard y reportes con exportación CSV. El frontend Angular (`../frontsatade`) consume toda la API; no quedan datos simulados.
+>
+> Guía completa de instalación, despliegue y limitaciones: [`../README.md`](../README.md).
 >
 > El backend anterior (FastAPI) se conserva sin cambios en [`../backend-legacy/`](../backend-legacy/).
 
@@ -35,7 +37,7 @@ npm run db:seed                      # datos ficticios de desarrollo
 | `npm run typecheck` | Verificación de tipos de `src/` y `test/` sin emitir |
 | `npm test` | Pruebas unitarias (`src/**/*.spec.ts`) |
 | `npm run test:e2e` | Pruebas de extremo a extremo (`test/**/*.e2e-spec.ts`) |
-| `npm run test:db` | Pruebas de integración contra PostgreSQL (`test/database/**/*.db-spec.ts`); usan solo `TEST_DATABASE_URL` |
+| `npm run test:db` | Pruebas de integración contra PostgreSQL (`test/database/**/*.db-spec.ts`); usan solo `TEST_DATABASE_URL` (ver [Pruebas](#pruebas)) |
 | `npm run test:cov` | Pruebas unitarias con cobertura |
 | `npm run format` | Formatea el código con Prettier |
 | `npm run prisma:generate` | Regenera el cliente de Prisma en `src/generated/prisma` |
@@ -140,6 +142,7 @@ El script elimina su propio registro de `_prisma_migrations`.
 | `GET /api/v1/auth/profile` | cualquier usuario autenticado | datos del usuario actual |
 | `GET /api/v1/usuarios` | `ADMINISTRADOR` | lista de usuarios (sin hashes) |
 | `/api/v1/estudiantes/**` y `/api/v1/catalogos/**` | según la tabla de la sección *Gestión de estudiantes* | el tutor ve únicamente sus estudiantes |
+| `/api/v1/alertas/**`, `/api/v1/intervenciones/**`, `/api/v1/dashboard`, `/api/v1/reportes/**` | según la sección *Seguimiento* | el tutor ve únicamente datos de sus estudiantes activos |
 | `GET /api/v1/health` | público | estado del servicio |
 
 Respuesta de login:
@@ -168,9 +171,9 @@ Respuesta de login:
 
 | Rol | Permisos actuales |
 |---|---|
-| `ADMINISTRADOR` | administración de usuarios (`/usuarios`) y consulta de todos los estudiantes |
-| `COORDINADOR` | consulta de todos los estudiantes; sin administración de usuarios |
-| `TUTOR` | solo los estudiantes de los que es tutor actual; sin administración de usuarios |
+| `ADMINISTRADOR` | administración de usuarios (`/usuarios`); gestión de estudiantes y datos académicos; correcciones administrativas; seguimiento de todos los estudiantes |
+| `COORDINADOR` | gestión de estudiantes y datos académicos; seguimiento de todos los estudiantes; sin administración de usuarios |
+| `TUTOR` | consulta de sus estudiantes activos; registra alertas e intervenciones solo de ellos; dashboard y reportes limitados a ellos |
 
 - **Autorización a nivel de datos**: `EstudiantesService.alcance()` añade el filtro del rol a la propia consulta de Prisma. Un estudiante fuera del alcance responde `404`, igual que uno inexistente.
 - **Contraseñas**: Argon2id (m=64 MiB, t=3, p=4). Si cambian los parámetros, el hash se actualiza en el siguiente login. Política: entre 12 y 128 caracteres, no formada solo por espacios y sin contener el usuario del correo.
@@ -287,22 +290,6 @@ Orden: nombre ascendente. Respuesta:
   - Las escrituras sobre un estudiante bloquean su fila (`SELECT … FOR UPDATE`) dentro de una transacción.
   - La unicidad y las reglas anteriores también las garantiza PostgreSQL (CHECK y triggers). Si las viola una petición concurrente, se responde 409 sin exponer el mensaje original de la base, que puede contener datos personales.
 
-### Diferencias con el frontend actual (cambios necesarios en Angular)
-
-| Frontend hoy | Backend | Cambio en Angular |
-|---|---|---|
-| `http://localhost:3000/api/estudiantes` | `/api/v1/estudiantes` | Usar el prefijo `/api/v1` |
-| `GET /estudiantes` devuelve `Estudiante[]` | `{ data, meta }` | Leer `data` y usar `meta` en la paginación (hoy son botones 1-2-3 fijos) |
-| Envía `carrera: "Medicina"` y `tutor: "Rosa Martinez"` | `carreraId`, `tutorId` (enteros) | Llenar los selects con `/catalogos/carreras`, `/catalogos/grupos` y `/catalogos/tutores`, y enviar ids |
-| `carrera: string`, `tutor: string` en la respuesta | `carrera: { id, nombre }`, `tutor: { id, nombre } \| null` | Mostrar `carrera.nombre` y `tutor?.nombre` |
-| Edición envía `tutor` junto con los demás campos | `PATCH` no acepta tutor | Si cambia el tutor, llamar además a `PUT /estudiantes/:id/tutor` |
-| `nivelRiesgo: 'bajo' \| 'medio' \| 'alto'` | `riesgoActual: { nivel: 'BAJO' \| 'MEDIO' \| 'ALTO', fechaEvaluacion } \| null` | Convertir a minúsculas y contemplar `null` (sin evaluación) |
-| `promedio`, `asistencia` | no se devuelven | Pendiente: su fórmula es una regla de negocio por definir. No se inventan |
-| "Eliminar" (texto: "no se puede deshacer") | Baja lógica reversible | Cambiar el texto; ofrecer "Reactivar" en la vista de inactivos |
-| Filtros de carrera y grupo sin efecto | `carreraId`, `grupo`, `q` | Enviarlos como query string |
-| Selects con opciones fijas (`101`, `Rosa Martinez`, …) | catálogos | Cargar las opciones desde la API |
-| Perfil con edad, teléfono, correo y materias fijos | `fechaNacimiento`, `telefono`, `correoInstitucional` (pueden ser `null`) | Calcular la edad desde `fechaNacimiento` y ocultar los datos ausentes; las materias y calificaciones llegarán con el bloque académico |
-
 ## Información académica
 
 Todo registro académico cuelga de una **inscripción** (estudiante + materia + periodo). Nada se borra: no hay `DELETE` y las relaciones son `RESTRICT`.
@@ -399,14 +386,72 @@ Respuesta (también `GET /calificaciones/:id`):
 }
 ```
 
-### Cambios necesarios en Angular (integración posterior)
+## Seguimiento: alertas, intervenciones, dashboard y reportes
 
-| Hoy en el frontend | Backend |
+Todas las rutas llevan el prefijo `/api/v1`, exigen JWT y admiten a los tres roles. **Alcance:** ADMINISTRADOR y COORDINADOR ven todo; el TUTOR solo los registros de sus estudiantes **activos** asignados. Un recurso fuera de alcance responde 404, igual que uno inexistente. El filtro forma parte de la consulta Prisma (`alcanceAlerta`, `alcanceIntervencion`).
+
+### Endpoints
+
+| Método y ruta | Descripción |
 |---|---|
-| El perfil muestra semestres y materias fijos ("1er semestre - 8.4", "Bioquímica 1 6.5") | Usar `GET /estudiantes/:id/historial-academico` (periodos → materias → calificaciones) |
-| `promedio` y `asistencia` (%) en el listado y el perfil | No existen todavía: hay que aprobar sus fórmulas. Mientras tanto se pueden mostrar `asistencias.sesionesRegistradas` y los conteos por estado |
-| Sin pantallas de captura académica | Hacen falta formularios para periodos, inscripciones (materias desde `/catalogos/materias?carreraId=`), calificaciones y asistencias. Las ediciones siempre piden `motivo` |
-| — | Contemplar los errores 409 (registro duplicado o periodo cerrado) y 403 (correcciones reservadas al ADMINISTRADOR) |
+| `GET /alertas?q=&carreraId=&grupo=&estudianteId=&nivel=&estado=&origen=&page=&limit=` | Lista paginada, de la más reciente a la más antigua. `q` busca en nombre o matrícula del estudiante |
+| `GET /alertas/:id` | Detalle: historial de estados (con quién y cuándo), evaluación de riesgo con indicadores (si la hay) e intervenciones ligadas |
+| `POST /alertas` | Alta **manual**: `{ estudianteId, nivel, motivo, fuenteDeteccion, evaluacionId? }` → 201 `ABIERTA` |
+| `PATCH /alertas/:id/estado` | `{ estado, comentario? }`; se registra en el historial |
+| `GET /intervenciones?q=&estudianteId=&alertaId=&tipoId=&carreraId=&grupo=&estado=&resultado=&desde=&hasta=&page=&limit=` | Lista paginada (`desde`/`hasta` sobre la fecha programada; `desde > hasta` → 400) |
+| `GET /intervenciones/:id` | Detalle con notas de seguimiento |
+| `POST /intervenciones` | `{ estudianteId, tipoId, fechaProgramada, responsableId \| responsableExterno, alertaId?, descripcion? }` → 201 `PROGRAMADA` |
+| `PATCH /intervenciones/:id` | Edita tipo, fecha programada, responsable o descripción (solo `PROGRAMADA` o `EN_PROCESO`) |
+| `PATCH /intervenciones/:id/estado` | `{ estado, fechaRealizada?, resultado?, comentario? }` |
+| `POST /intervenciones/:id/seguimientos` | Nota de seguimiento `{ descripcion, fecha? }` |
+| `GET /dashboard` | Estudiantes activos por nivel de riesgo actual, alertas por estado y 5 recientes activas, intervenciones por estado y próximas, 5 carreras con más riesgo alto/medio |
+| `GET /reportes?carreraId=&grupo=` | Distribución de riesgo, alertas por periodo académico, bajas por carrera, factores (indicadores), fuentes de alertas manuales y efectividad por tipo de intervención |
+| `GET /reportes/exportar?carreraId=&grupo=` | CSV (`text/csv; charset=utf-8`, BOM, CRLF), una fila por estudiante del alcance |
+| `GET /catalogos/tipos-intervencion` | Tipos activos `[{ id, nombre }]` |
+| `GET /catalogos/responsables` | Usuarios activos `[{ id, nombre, rol }]` (sin correo) |
+
+No existe `DELETE` de alertas ni de intervenciones: una alerta se descarta y una intervención se cancela, y ambas conservan su historial.
+
+### Reglas
+
+- **Alertas:**
+  - La API solo crea alertas `MANUAL`, con el usuario de la sesión como registrador y una entrada inicial en el historial ("Alerta registrada manualmente"). Las alertas `AUTOMATICA` existentes se consultan, pero **no hay motor que las genere** (ver decisiones pendientes).
+  - Solo para estudiantes activos (409). `evaluacionId`, si se indica, debe ser del mismo estudiante (400).
+  - Estados `ABIERTA`, `EN_SEGUIMIENTO`, `CERRADA`, `DESCARTADA`. Se permite cualquier cambio a un estado distinto (el mismo → 409) y cada uno queda en el historial con usuario, fecha y comentario.
+- **Intervenciones:**
+  - Siempre empiezan `PROGRAMADA`. Exactamente un responsable: usuario activo **o** responsable externo (400). Tipo activo. Estudiante activo. La alerta, si se indica, debe ser del mismo estudiante (400).
+  - Transiciones: `PROGRAMADA → EN_PROCESO | REALIZADA | CANCELADA`, `EN_PROCESO → REALIZADA | CANCELADA`. `REALIZADA` y `CANCELADA` son finales (409).
+  - `REALIZADA` exige `fechaRealizada` (no futura). `resultado` (`MEJORO`, `SIN_CAMBIOS`, `EMPEORO`, `NO_DETERMINADO`) solo con `REALIZADA`; en una realizada se pueden corregir fecha y resultado.
+  - Cada edición y cambio de estado genera una nota de seguimiento automática con el detalle ("Cambio de estado: Programada → En proceso…").
+  - Ligar una intervención a una alerta **no** cambia el estado de la alerta.
+- **Dashboard y reportes:**
+  - El nivel de riesgo de un estudiante es el de su **evaluación más reciente** registrada; sin evaluación cuenta como "Sin evaluación".
+  - "Bajas por carrera" cuenta estudiantes dados de baja en SATADE; el sistema no registra el motivo, por lo que **no** se presenta como tasa de deserción.
+  - El CSV no incluye promedio ni asistencia (sin fórmula aprobada) ni correos, y neutraliza celdas que empiecen por `= + - @` (inyección de fórmulas).
+- **Concurrencia:** los cambios bloquean la fila (`SELECT … FOR UPDATE`); las violaciones de CHECK, FK o unicidad de una petición concurrente responden 409 sin exponer el mensaje de la base.
+
+### Decisiones pendientes (no implementadas como reglas aprobadas)
+
+| Tema | Situación actual |
+|---|---|
+| Generación automática de alertas | No existe motor ni reglas aprobadas. Solo se consultan las alertas `AUTOMATICA` existentes (p. ej. del seed) |
+| Modelo predictivo de riesgo | Previsto para una etapa posterior. Las evaluaciones de riesgo se registran fuera de la API |
+| Transiciones de alertas | Libres entre estados distintos, con historial. Puede restringirse cuando se defina el flujo institucional |
+| Efecto de una intervención sobre su alerta | Ninguno automático; el usuario cambia el estado de la alerta |
+| Promedio y asistencia | Sin fórmula aprobada: no se calculan, no se exportan |
+
+## Pruebas
+
+| Suite | Comando | Base de datos |
+|---|---|---|
+| Unitarias | `npm test` | ninguna |
+| Extremo a extremo (HTTP, validación, guards, Swagger) | `npm run test:e2e` | ninguna (Prisma simulado) |
+| Integración con PostgreSQL | `npm run test:db` | `TEST_DATABASE_URL` (debe terminar en `_test`) |
+
+`test:db` aplica las migraciones a la base de pruebas y **vacía sus tablas** antes de cada suite; nunca toca `DATABASE_URL`.
+
+- `test/database/test-database-url.js` lee `.env` con `parseEnv` **sin cargarlo en `process.env`**: de `.env` solo toma `TEST_DATABASE_URL`, y una variable ya definida en el entorno tiene prioridad.
+- Jest ejecuta con `NODE_ENV=test` (la API usa entonces `TEST_DATABASE_URL`). `test/jest.setup-env.js` fija `JWT_SECRET` aleatorio y `AUTH_LOGIN_LIMIT=1000`. Así los muchos logins de las pruebas no chocan con el límite de producción (`5`/min) del `.env`, que sigue intacto para la aplicación real.
 
 ## Estructura
 
@@ -423,8 +468,12 @@ src/
 ├── auth/                   # Login, perfil, estrategia JWT, Argon2id, política de contraseñas
 ├── usuarios/               # Consulta de usuarios (ADMINISTRADOR) y operaciones de cuentas del CLI
 ├── estudiantes/            # Gestión de estudiantes: CRUD con baja lógica, asignación de tutor, filtros
-├── catalogos/              # Opciones para formularios: carreras, grupos, tutores, materias
+├── catalogos/              # Opciones para formularios: carreras, grupos, tutores, materias, tipos de intervención, responsables
 ├── academico/              # Periodos, inscripciones, calificaciones, asistencias, historial y resumen
+├── alertas/                # Alertas: listado, detalle con historial, alta manual y cambios de estado
+├── intervenciones/         # Intervenciones: CRUD sin borrado, estados (reglas.ts) y notas de seguimiento
+├── dashboard/              # Indicadores de inicio según el alcance del usuario
+├── reportes/               # Reportes agregados y exportación CSV (csv.ts, riesgo.ts)
 ├── cli/usuarios.ts         # CLI de cuentas: contraseñas iniciales y primer administrador
 ├── database/               # DatabaseModule (global), PrismaService y clasificación de errores de Prisma
 ├── generated/prisma/       # Cliente de Prisma generado (no versionado)
@@ -435,6 +484,7 @@ src/
 │   ├── decorators/         # @Public(), @Roles(), @UsuarioActual(), @IdParam()
 │   ├── dto/                # Paginación común
 │   ├── pipes/              # ParseIdPipe (identificadores estrictos)
+│   ├── transaccion.ts      # Transacciones con mapeo de errores de la base a 409
 │   └── guards/             # JwtAuthGuard y RolesGuard (globales)
 └── health/                 # Módulo de salud
 prisma/
@@ -445,10 +495,11 @@ prisma/
 prisma.config.ts            # Configuración de Prisma 7 (rutas, seed, URL)
 scripts/db-setup-local.sh   # Alta del rol y las bases en PostgreSQL local
 test/
-├── app.e2e-spec.ts
+├── *.e2e-spec.ts           # app, auth, estudiantes, academico, seguimiento
 ├── jest-e2e.config.js
 ├── jest-db.config.js       # Configuración de test:db (aplica migraciones a la base de pruebas)
 ├── database/               # Pruebas de integración con PostgreSQL
+├── jest.setup-env.js       # Variables de entorno de las pruebas (JWT aleatorio, límite de login amplio)
 └── jest.setup-esm.js       # Precarga de NestJS para Jest en modo ESM
 ```
 

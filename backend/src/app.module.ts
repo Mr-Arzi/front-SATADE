@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AcademicoModule } from './academico/academico.module.js';
+import { AlertasModule } from './alertas/alertas.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CatalogosModule } from './catalogos/catalogos.module.js';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
@@ -11,9 +12,12 @@ import { RolesGuard } from './common/guards/roles.guard.js';
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor.js';
 import appConfig, { type AppConfig } from './config/configuration.js';
 import { validateEnv } from './config/env.validation.js';
+import { DashboardModule } from './dashboard/dashboard.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { EstudiantesModule } from './estudiantes/estudiantes.module.js';
 import { HealthModule } from './health/health.module.js';
+import { IntervencionesModule } from './intervenciones/intervenciones.module.js';
+import { ReportesModule } from './reportes/reportes.module.js';
 import { UsuariosModule } from './usuarios/usuarios.module.js';
 
 @Module({
@@ -37,6 +41,10 @@ import { UsuariosModule } from './usuarios/usuarios.module.js';
     EstudiantesModule,
     CatalogosModule,
     AcademicoModule,
+    AlertasModule,
+    IntervencionesModule,
+    DashboardModule,
+    ReportesModule,
   ],
   providers: [
     // Limite de solicitudes por IP aplicado a todas las rutas.

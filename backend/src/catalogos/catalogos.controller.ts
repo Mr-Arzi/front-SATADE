@@ -24,6 +24,10 @@ class TutorOpcionDto extends OpcionDto {
   @ApiProperty() correo!: string;
 }
 
+class ResponsableOpcionDto extends OpcionDto {
+  @ApiProperty({ enum: Rol }) rol!: Rol;
+}
+
 class MateriaOpcionDto extends OpcionDto {
   @ApiProperty() clave!: string;
   @ApiProperty() carreraId!: number;
@@ -86,5 +90,23 @@ export class CatalogosController {
   @ApiOkResponse({ type: [TutorOpcionDto] })
   tutores() {
     return this.catalogos.tutores();
+  }
+
+  @Get('tipos-intervencion')
+  @Roles(Rol.ADMINISTRADOR, Rol.COORDINADOR, Rol.TUTOR)
+  @ApiOperation({ summary: 'Tipos de intervención activos' })
+  @ApiOkResponse({ type: [OpcionDto] })
+  tiposIntervencion() {
+    return this.catalogos.tiposIntervencion();
+  }
+
+  @Get('responsables')
+  @Roles(Rol.ADMINISTRADOR, Rol.COORDINADOR, Rol.TUTOR)
+  @ApiOperation({
+    summary: 'Usuarios activos que pueden ser responsables de una intervención',
+  })
+  @ApiOkResponse({ type: [ResponsableOpcionDto] })
+  responsables() {
+    return this.catalogos.responsables();
   }
 }
