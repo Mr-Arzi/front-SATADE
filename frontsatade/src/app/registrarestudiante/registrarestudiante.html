@@ -367,6 +367,9 @@
             </div>
           </form>
         </section>
+
+        <!-- Solo al registrar: escenarios demostrativos, fuera del formulario (no envía ni guarda nada). -->
+        <app-simulacion-riesgo *ngIf="!modoEdicion && !cargandoEstudiante"></app-simulacion-riesgo>
       </div>
     </main>
   </div>

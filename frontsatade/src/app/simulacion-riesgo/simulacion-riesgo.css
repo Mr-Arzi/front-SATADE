@@ -1,0 +1,197 @@
+/* Misma tarjeta y colores de riesgo que el resto de SATADE
+   (register-card, risk-dot y risk-pill: #53b56a / #f1a12b / #e1453b). */
+:host {
+  display: block;
+}
+
+.simulacion-card {
+  margin-top: 20px;
+  background: #ffffff;
+  border-radius: 18px;
+  border: 1px solid #d5dbe4;
+  box-shadow: 0 10px 24px rgba(27, 40, 60, 0.12);
+  padding: 20px 24px 24px;
+}
+
+.simulacion-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.simulacion-title {
+  font-family: 'Montserrat', sans-serif;
+  font-weight: 600;
+  font-size: 15px;
+  color: #1f2a3d;
+  margin: 0;
+}
+
+.simulacion-badge {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px dashed #7a8596;
+  color: #4a5567;
+  background: #f4f6f9;
+  font-family: 'Montserrat', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.simulacion-aviso {
+  margin: 0 0 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border-left: 4px solid #f1a12b;
+  background: #fff6e6;
+  color: #5c4310;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.simulacion-intro {
+  margin: 0 0 16px;
+  color: #4a5567;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.simulacion-niveles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.nivel-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid #d9dee6;
+  border-top: 5px solid #d9dee6;
+  background: #ffffff;
+  color: #2b3544;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.45;
+  cursor: pointer;
+  transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.nivel-card.low { border-top-color: #53b56a; }
+.nivel-card.medium { border-top-color: #f1a12b; }
+.nivel-card.high { border-top-color: #e1453b; }
+
+.nivel-card:hover {
+  box-shadow: 0 6px 16px rgba(27, 40, 60, 0.12);
+}
+
+.nivel-card:focus-visible {
+  outline: 2px solid #1f2a3d;
+  outline-offset: 2px;
+}
+
+.nivel-card.seleccionado {
+  box-shadow: 0 8px 20px rgba(27, 40, 60, 0.18);
+}
+
+.nivel-card.seleccionado.low { background: #f0f9f2; border-color: #53b56a; }
+.nivel-card.seleccionado.medium { background: #fff8ec; border-color: #f1a12b; }
+.nivel-card.seleccionado.high { background: #fdf0ef; border-color: #e1453b; }
+
+.nivel-encabezado {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nivel-nombre {
+  font-family: 'Montserrat', sans-serif;
+  font-weight: 700;
+  color: #1f2a3d;
+}
+
+.nivel-color {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 600;
+  color: #6b7686;
+}
+
+.nivel-explicacion {
+  color: #4a5567;
+}
+
+.nivel-recomendacion {
+  color: #2b3544;
+}
+
+.risk-dot {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 1px #d9dee6;
+  flex-shrink: 0;
+}
+
+.risk-dot.low, .risk-pill.low { background: #53b56a; }
+.risk-dot.medium, .risk-pill.medium { background: #f1a12b; }
+.risk-dot.high, .risk-pill.high { background: #e1453b; }
+
+.risk-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-weight: 600;
+  color: #ffffff;
+  font-size: 11px;
+}
+
+.simulacion-resultado {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px dashed #c3cad5;
+  background: #f8f9fb;
+}
+
+.resultado-encabezado {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.resultado-etiqueta {
+  font-family: 'Montserrat', sans-serif;
+  font-weight: 600;
+  font-size: 13px;
+  color: #1f2a3d;
+}
+
+.resultado-recomendacion {
+  margin: 10px 0 6px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #2b3544;
+}
+
+.resultado-nota,
+.resultado-vacio {
+  margin: 0;
+  font-size: 12px;
+  color: #6b7686;
+}
+
+@media (max-width: 960px) {
+  .simulacion-niveles {
+    grid-template-columns: 1fr;
+  }
+}

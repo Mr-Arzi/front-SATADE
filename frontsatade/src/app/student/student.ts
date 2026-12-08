@@ -18,6 +18,7 @@ import {
   NivelRiesgo,
 } from '../models';
 import { menuAbiertoAlIniciar } from '../menu-lateral';
+import { AVISO_MODO_DEMOSTRACION, ModoDemostracionService, nivelSimulado } from '../services/modo-demostracion';
 
 /** Estudiantes por página (el backend admite hasta 100). */
 const POR_PAGINA = 10;
@@ -44,6 +45,10 @@ const ETIQUETA_RIESGO: Record<NivelRiesgo, string> = {
 export class Student implements OnInit, OnDestroy {
   /** Alertas abiertas del encabezado (datos reales del backend). */
   readonly notificaciones = inject(NotificacionService);
+
+  /** «Modo demostración»: colores simulados solo en esta vista (sin tocar datos). */
+  readonly modoDemostracion = inject(ModoDemostracionService);
+  readonly avisoDemostracion = AVISO_MODO_DEMOSTRACION;
 
   estudiantes: EstudianteResumen[] = [];
   meta: MetaPaginacion | null = null;
@@ -249,14 +254,29 @@ export class Student implements OnInit, OnDestroy {
     return `Mostrando ${desde} - ${hasta} de ${this.meta.total} resultados`;
   }
 
+  /**
+   * El nivel mostrado es simulado solo si el modo demostración está activo y el
+   * estudiante no tiene evaluación real: una evaluación real nunca se oculta.
+   */
+  esRiesgoSimulado(estudiante: EstudianteResumen): boolean {
+    return this.modoDemostracion.activo() && !estudiante.riesgoActual;
+  }
+
   claseRiesgo(estudiante: EstudianteResumen): string {
-    return estudiante.riesgoActual ? CLASE_RIESGO[estudiante.riesgoActual.nivel] : '';
+    if (estudiante.riesgoActual) return CLASE_RIESGO[estudiante.riesgoActual.nivel];
+    if (this.esRiesgoSimulado(estudiante)) return `${CLASE_RIESGO[nivelSimulado(estudiante.id)]} simulado`;
+    // Sin evaluación registrada: gris neutro, nunca un nivel supuesto.
+    return 'neutral';
   }
 
   etiquetaRiesgo(estudiante: EstudianteResumen): string {
-    return estudiante.riesgoActual
-      ? `Riesgo ${ETIQUETA_RIESGO[estudiante.riesgoActual.nivel].toLowerCase()}`
-      : 'Sin evaluacion de riesgo';
+    if (estudiante.riesgoActual) {
+      return `Riesgo ${ETIQUETA_RIESGO[estudiante.riesgoActual.nivel].toLowerCase()}`;
+    }
+    if (this.esRiesgoSimulado(estudiante)) {
+      return `Riesgo ${ETIQUETA_RIESGO[nivelSimulado(estudiante.id)].toLowerCase()} (simulado, demostración)`;
+    }
+    return 'Sin evaluación de riesgo';
   }
 
   // ────────────────────────────── Catálogos ──────────────────────────────

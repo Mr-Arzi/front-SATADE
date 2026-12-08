@@ -75,4 +75,25 @@ describe('Loggin', () => {
     harness.detectChanges();
     expect(harness.routeNativeElement!.textContent).toContain('Solicita al administrador');
   });
+
+  it('el ojo muestra y oculta la contraseña sin enviar el formulario', () => {
+    const raiz = harness.routeNativeElement!;
+    const campo = raiz.querySelector('input[name="contrasena"]') as HTMLInputElement;
+    const ojo = raiz.querySelector('.password-icon') as HTMLButtonElement;
+    expect(ojo.tagName).toBe('BUTTON');
+    expect(ojo.type).toBe('button');
+    expect(campo.type).toBe('password');
+    expect(ojo.getAttribute('aria-label')).toBe('Mostrar contraseña');
+
+    ojo.click();
+    harness.detectChanges();
+    expect(campo.type).toBe('text');
+    expect(ojo.getAttribute('aria-label')).toBe('Ocultar contraseña');
+    expect(ojo.getAttribute('aria-pressed')).toBe('true');
+
+    ojo.click();
+    harness.detectChanges();
+    expect(campo.type).toBe('password');
+    http.expectNone(`${API}/auth/login`);
+  });
 });

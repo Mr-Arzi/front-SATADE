@@ -162,6 +162,73 @@ describe('Registrarestudiante (registro y edición)', () => {
     expect(componente.guardando).toBeFalse();
   });
 
+  describe('simulación de riesgo académico', () => {
+    const simulacion = () => harness.routeNativeElement!.querySelector('app-simulacion-riesgo');
+
+    it('aparece al registrar un estudiante nuevo', async () => {
+      await abrir('/registrar');
+      harness.detectChanges();
+      expect(simulacion()).not.toBeNull();
+      expect(simulacion()!.querySelectorAll('.nivel-card').length).toBe(3);
+    });
+
+    it('no aparece al editar un estudiante existente', async () => {
+      await abrir('/registrar/7');
+      http.expectOne(`${API}/estudiantes/7`).flush(detalle());
+      http.expectOne((r) => r.url === `${API}/catalogos/grupos`).flush([]);
+      harness.detectChanges();
+      expect(simulacion()).toBeNull();
+    });
+
+    it('cambiar de escenario no envía el formulario, no modifica sus datos ni hace peticiones', async () => {
+      const componente = await abrir('/registrar');
+      harness.detectChanges();
+      const antes = componente.registroForm.getRawValue();
+
+      for (const nivel of ['ALTO', 'MEDIO', 'BAJO']) {
+        (simulacion()!.querySelector(`.nivel-card[data-nivel="${nivel}"]`) as HTMLButtonElement).click();
+        harness.detectChanges();
+      }
+
+      expect(componente.registroForm.getRawValue()).toEqual(antes);
+      expect(componente.registroForm.touched).toBeFalse();
+      expect(componente.guardando).toBeFalse();
+      // Fuera de la consulta habitual de notificaciones (GET), ninguna petición:
+      // ni POST /estudiantes, ni alertas, ni intervenciones, ni evaluaciones.
+      atenderNotificaciones(http, API);
+      http.expectNone(() => true);
+    });
+
+    it('el registro sigue funcionando igual y no envía ningún nivel de riesgo', async () => {
+      const componente = await abrir('/registrar');
+      harness.detectChanges();
+      (simulacion()!.querySelector('.nivel-card[data-nivel="ALTO"]') as HTMLButtonElement).click();
+      harness.detectChanges();
+
+      componente.registroForm.patchValue({ nombre: 'Demo Simulación', matricula: 'DEMO-SIM', grupo: '101' });
+      componente.registroForm.patchValue({ carreraId: 1 });
+      http.expectOne((r) => r.url === `${API}/catalogos/grupos`).flush([]);
+
+      componente.guardar();
+      const req = http.expectOne(`${API}/estudiantes`);
+      expect(req.request.method).toBe('POST');
+      // Exactamente los mismos campos que antes de existir la simulación.
+      expect(req.request.body).toEqual({
+        matricula: 'DEMO-SIM',
+        nombre: 'Demo Simulación',
+        carreraId: 1,
+        grupo: '101',
+      });
+      req.flush(detalle({ matricula: 'DEMO-SIM', nombre: 'Demo Simulación' }));
+
+      // Solo esa petición: nada a /alertas, /intervenciones ni evaluaciones de riesgo
+      // (aparte de la consulta GET de notificaciones del encabezado).
+      atenderNotificaciones(http, API);
+      http.expectNone(() => true);
+      expect(componente.exitoGuardado).toBeTrue();
+    });
+  });
+
   it('bloquea la edición de un estudiante dado de baja', async () => {
     const componente = await abrir('/registrar/7');
     http.expectOne(`${API}/estudiantes/7`).flush(detalle({ activo: false, tutor: null }));

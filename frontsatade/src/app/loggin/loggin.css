@@ -72,19 +72,39 @@
   color: #b0b0b0;
 }
 
-/* Icono del ojo (solo decorativo) */
+/* Botón del ojo: muestra u oculta la contraseña */
 .password-group {
   position: relative;
 }
 
+.password-field {
+  padding-right: 48px;
+}
+
 .password-icon {
   position: absolute;
-  right: 18px;
+  right: 10px;
   top: 50%;
   transform: translateY(-50%);
+  background: none;
+  border: none;
+  padding: 4px 6px;
+  border-radius: 999px;
   font-size: 14px;
+  line-height: 1;
   color: #888;
-  pointer-events: none;
+  cursor: pointer;
+  opacity: 0.55;
+}
+
+.password-icon:hover,
+.password-icon.activo {
+  opacity: 1;
+}
+
+.password-icon:focus-visible {
+  outline: 2px solid #888;
+  outline-offset: 1px;
 }
 
 /* Botón Iniciar Sesión (Montserrat SemiBold) */

@@ -653,6 +653,94 @@
   background: #e1453b;
 }
 
+/* Sin evaluación de riesgo registrada (mismo gris que en Alertas Tempranas). */
+.risk-dot.neutral {
+  background: #cfd4db;
+}
+
+/* Modo demostración: nivel simulado (mismos colores, borde punteado para distinguirlo). */
+.risk-dot.simulado {
+  outline: 2px dashed #6b7686;
+  outline-offset: 1px;
+}
+
+.page-header-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.demo-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 8px;
+  border-radius: 999px;
+  border: 1px solid #d5dbe4;
+  background: #ffffff;
+  color: #2b3544;
+  font-family: 'Montserrat', sans-serif;
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.demo-switch:focus-visible {
+  outline: 2px solid #1d4ed8;
+  outline-offset: 2px;
+}
+
+.demo-switch-track {
+  position: relative;
+  width: 34px;
+  height: 18px;
+  border-radius: 999px;
+  background: #cfd4db;
+  transition: background 0.15s ease;
+  flex-shrink: 0;
+}
+
+.demo-switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  transition: transform 0.15s ease;
+}
+
+.demo-switch.activo {
+  border-color: #f1a12b;
+  background: #fff6e6;
+}
+
+.demo-switch.activo .demo-switch-track {
+  background: #f1a12b;
+}
+
+.demo-switch.activo .demo-switch-thumb {
+  transform: translateX(16px);
+}
+
+.demo-aviso {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border-left: 4px solid #f1a12b;
+  background: #fff6e6;
+  color: #5c4310;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
 .actions-cell {
   position: relative;
   text-align: right;

@@ -20,13 +20,22 @@
 
       <div class="input-group password-group">
         <input
-          type="password"
+          [type]="mostrarContrasena ? 'text' : 'password'"
           placeholder="Contraseña"
-          class="input-field"
+          class="input-field password-field"
           [(ngModel)]="contrasena"
           name="contrasena"
+          autocomplete="current-password"
         >
-        <span class="password-icon">👁</span>
+        <button
+          type="button"
+          class="password-icon"
+          [class.activo]="mostrarContrasena"
+          (click)="mostrarContrasena = !mostrarContrasena"
+          [attr.aria-label]="mostrarContrasena ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+          [attr.aria-pressed]="mostrarContrasena"
+          [title]="mostrarContrasena ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+        >👁</button>
       </div>
 
       <button type="submit" class="btn-login" [disabled]="cargando">

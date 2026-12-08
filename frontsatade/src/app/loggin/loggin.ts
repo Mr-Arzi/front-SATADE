@@ -19,6 +19,8 @@ export class Loggin implements OnInit {
   error = '';
   /** Muestra cómo recuperar el acceso (el restablecimiento lo hace un administrador). */
   mostrarAyudaContrasena = false;
+  /** Alterna la contraseña entre oculta y visible (botón del ojo). */
+  mostrarContrasena = false;
 
   constructor(
     private readonly authService: AuthService,

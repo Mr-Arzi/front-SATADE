@@ -212,16 +212,35 @@
       <div class="students-page">
         <div class="page-header">
           <h1 class="page-title">Estudiantes Registrados</h1>
-          <button class="btn-add-student" type="button" routerLink="/registrar" *ngIf="puedeGestionar">
-            <span class="add-icon">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 5v14"></path>
-                <path d="M5 12h14"></path>
-              </svg>
-            </span>
-            <span>Agregar Estudiante</span>
-          </button>
+          <div class="page-header-actions">
+            <button
+              type="button"
+              class="demo-switch"
+              role="switch"
+              [class.activo]="modoDemostracion.activo()"
+              [attr.aria-checked]="modoDemostracion.activo()"
+              title="Muestra colores de riesgo simulados para estudiantes sin evaluación. No modifica datos."
+              (click)="modoDemostracion.alternar()"
+            >
+              <span class="demo-switch-track" aria-hidden="true"><span class="demo-switch-thumb"></span></span>
+              <span class="demo-switch-label">Modo demostración</span>
+            </button>
+            <button class="btn-add-student" type="button" routerLink="/registrar" *ngIf="puedeGestionar">
+              <span class="add-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 5v14"></path>
+                  <path d="M5 12h14"></path>
+                </svg>
+              </span>
+              <span>Agregar Estudiante</span>
+            </button>
+          </div>
         </div>
+
+        <p class="demo-aviso" *ngIf="modoDemostracion.activo()" role="status">
+          <strong>{{ avisoDemostracion }}</strong>
+          <span>Las evaluaciones reales conservan su color; los niveles simulados se marcan con un borde punteado.</span>
+        </p>
 
         <p class="delete-error" *ngIf="errorAccion" role="alert">{{ errorAccion }}</p>
 
@@ -361,16 +380,14 @@
                   <td title="Pendiente de definicion institucional">—</td>
                   <td title="Pendiente de definicion institucional">—</td>
                   <td>
+                    <!-- Sin evaluación registrada: círculo gris (no es un nivel de riesgo). -->
                     <span
-                      *ngIf="estudiante.riesgoActual; else sinRiesgo"
                       class="risk-dot"
+                      role="img"
                       [ngClass]="claseRiesgo(estudiante)"
                       [attr.title]="etiquetaRiesgo(estudiante)"
                       [attr.aria-label]="etiquetaRiesgo(estudiante)"
                     ></span>
-                    <ng-template #sinRiesgo>
-                      <span [attr.title]="etiquetaRiesgo(estudiante)">—</span>
-                    </ng-template>
                   </td>
                   <td class="actions-cell">
                     <button

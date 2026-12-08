@@ -17,6 +17,7 @@ import {
   TutorOpcion,
 } from '../models';
 import { menuAbiertoAlIniciar } from '../menu-lateral';
+import { SimulacionRiesgo } from '../simulacion-riesgo/simulacion-riesgo';
 
 // Mismos formatos que valida el backend (crear-estudiante.dto.ts). El backend
 // recorta espacios y guarda matrícula y grupo en mayúsculas.
@@ -33,7 +34,7 @@ interface ValoresFormulario {
 
 @Component({
   selector: 'app-registrarestudiante',
-  imports: [RouterLink, NgIf, NgFor, TitleCasePipe, ReactiveFormsModule],
+  imports: [RouterLink, NgIf, NgFor, TitleCasePipe, ReactiveFormsModule, SimulacionRiesgo],
   templateUrl: './registrarestudiante.html',
   styleUrl: './registrarestudiante.css',
 })
