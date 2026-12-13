@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import {
   hashContrasena,
   validarPoliticaContrasena,
@@ -83,4 +84,80 @@ export async function crearUsuario(
     },
     select: { id: true, correo: true, rol: true },
   });
+}
+
+// ─────────────────────────── Cuentas de demostracion ───────────────────────
+
+/**
+ * Cuentas del seed que se habilitan en una instalacion de demostracion
+ * (Docker). Hector y Sofia existen pero quedan sin contrasena.
+ */
+export const CUENTAS_DEMO = [
+  'coordinacion@universidad.example',
+  'admin@universidad.example',
+  'laura.mendez@universidad.example',
+] as const;
+
+/** Contrasena aleatoria de 24 caracteres (144 bits), distinta en cada instalacion. */
+export function generarContrasenaAleatoria(correo: string): string {
+  for (;;) {
+    const contrasena = randomBytes(18).toString('base64url');
+    if (validarPoliticaContrasena(contrasena, correo).length === 0)
+      return contrasena;
+  }
+}
+
+export interface CuentaDemo {
+  correo: string;
+  nombre: string;
+  rol: Rol;
+  /** Contrasena generada en esta ejecucion; null si no se cambio. */
+  contrasena: string | null;
+  estado: 'GENERADA' | 'CONSERVADA' | 'NO_EXISTE' | 'INACTIVA';
+}
+
+/**
+ * Habilita las cuentas de demostracion con contrasenas aleatorias.
+ * - `regenerar = false` (primer arranque): solo las cuentas sin contrasena
+ *   utilizable; las que ya tienen una se conservan.
+ * - `regenerar = true`: genera contrasenas nuevas para todas (invalida las
+ *   sesiones abiertas de esas cuentas).
+ * Nunca hay contrasenas fijas: el resultado se muestra una sola vez y en la
+ * base solo queda el hash.
+ */
+export async function habilitarCuentasDemo(
+  prisma: PrismaClient,
+  opciones: { regenerar: boolean; correos?: readonly string[] },
+): Promise<CuentaDemo[]> {
+  const resultado: CuentaDemo[] = [];
+  for (const correo of opciones.correos ?? CUENTAS_DEMO) {
+    const usuario = await prisma.usuario.findUnique({
+      where: { correo },
+      select: { nombre: true, rol: true, activo: true, passwordHash: true },
+    });
+    if (!usuario) {
+      resultado.push({
+        correo,
+        nombre: '',
+        rol: 'TUTOR' as Rol,
+        contrasena: null,
+        estado: 'NO_EXISTE',
+      });
+      continue;
+    }
+    const base = { correo, nombre: usuario.nombre, rol: usuario.rol };
+    if (!usuario.activo) {
+      resultado.push({ ...base, contrasena: null, estado: 'INACTIVA' });
+      continue;
+    }
+    const tieneContrasena = usuario.passwordHash.startsWith('$argon2');
+    if (tieneContrasena && !opciones.regenerar) {
+      resultado.push({ ...base, contrasena: null, estado: 'CONSERVADA' });
+      continue;
+    }
+    const contrasena = generarContrasenaAleatoria(correo);
+    await establecerContrasena(prisma, correo, contrasena);
+    resultado.push({ ...base, contrasena, estado: 'GENERADA' });
+  }
+  return resultado;
 }
