@@ -1,0 +1,55 @@
+<section class="simulacion-card" aria-labelledby="simulacionTitulo">
+  <div class="simulacion-header">
+    <h2 class="simulacion-title" id="simulacionTitulo">Simulación de riesgo académico</h2>
+    <span class="simulacion-badge">Demostrativa · Orientativa</span>
+  </div>
+
+  <p class="simulacion-aviso" role="note">
+    <strong>Aviso:</strong> {{ aviso }}
+  </p>
+
+  <p class="simulacion-intro">
+    La institución todavía no ha aprobado criterios para calcular el riesgo, por lo que SATADE no lo
+    estima. Un estudiante recién registrado aparece como <em>Sin evaluación</em>. Elija un escenario para
+    ver cómo se presentaría cada nivel y qué seguimiento se sugeriría.
+  </p>
+
+  <div class="simulacion-niveles" role="group" aria-label="Escenarios de demostración">
+    <button
+      *ngFor="let e of escenarios"
+      type="button"
+      class="nivel-card"
+      [ngClass]="claseNivel[e.nivel]"
+      [class.seleccionado]="seleccionado === e.nivel"
+      [attr.aria-pressed]="seleccionado === e.nivel"
+      [attr.data-nivel]="e.nivel"
+      (click)="seleccionar(e.nivel)"
+    >
+      <span class="nivel-encabezado">
+        <span class="risk-dot" [ngClass]="claseNivel[e.nivel]" aria-hidden="true"></span>
+        <span class="nivel-nombre">Riesgo {{ etiquetaNivel[e.nivel] | lowercase }}</span>
+        <span class="nivel-color">{{ e.color }}</span>
+      </span>
+      <span class="nivel-explicacion">{{ e.explicacion }}</span>
+      <span class="nivel-recomendacion"><strong>Seguimiento:</strong> {{ e.recomendacion }}</span>
+    </button>
+  </div>
+
+  <div class="simulacion-resultado" aria-live="polite">
+    <ng-container *ngIf="escenarioActual as actual; else sinEscenario">
+      <div class="resultado-encabezado">
+        <span class="risk-pill" [ngClass]="claseNivel[actual.nivel]">
+          Riesgo {{ etiquetaNivel[actual.nivel] | lowercase }} ({{ actual.color | lowercase }})
+        </span>
+        <span class="resultado-etiqueta">Respuesta simulada del sistema</span>
+      </div>
+      <p class="resultado-recomendacion">{{ actual.recomendacion }}</p>
+      <p class="resultado-nota">
+        Escenario de ejemplo: no se guarda ni se asigna al estudiante.
+      </p>
+    </ng-container>
+    <ng-template #sinEscenario>
+      <p class="resultado-vacio">Seleccione un escenario para ver la respuesta simulada.</p>
+    </ng-template>
+  </div>
+</section>

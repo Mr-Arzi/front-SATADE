@@ -1,0 +1,196 @@
+/* You can add global styles to this file, and also import other style files */
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: 'Roboto', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+/* ───────────── Utilidades compartidas por las pantallas de seguimiento ─────────────
+   (alertas, intervenciones, reportes). Mismos colores y tipografías del diseño. */
+
+.form-success {
+  margin: 10px 0 0;
+  color: #2f855a;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.filter-note {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: #4a5568;
+}
+
+.link-button {
+  background: none;
+  border: 0;
+  padding: 0;
+  margin-left: 6px;
+  color: #1d4ed8;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.cell-sub {
+  display: block;
+  font-size: 11px;
+  color: #6b7a8c;
+}
+
+.name-stack {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.actions-cell {
+  white-space: nowrap;
+}
+
+.row-action {
+  border: 1px solid #b9c3d1;
+  background: #ffffff;
+  border-radius: 8px;
+  padding: 5px 10px;
+  margin: 2px 4px 2px 0;
+  font-family: 'Montserrat', sans-serif;
+  font-weight: 600;
+  font-size: 11px;
+  color: #1f2a36;
+  cursor: pointer;
+}
+
+.row-action:hover {
+  background: #f1f5fb;
+}
+
+.row-action:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.state-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-family: 'Montserrat', sans-serif;
+  font-weight: 600;
+  font-size: 11px;
+  white-space: nowrap;
+  background: #e9eef5;
+  color: #2b3544;
+}
+
+.state-badge.estado-ABIERTA,
+.state-badge.estado-PROGRAMADA {
+  background: #fff3dc;
+  color: #9a5b00;
+}
+
+.state-badge.estado-EN_SEGUIMIENTO,
+.state-badge.estado-EN_PROCESO {
+  background: #e6f0ff;
+  color: #1d4ed8;
+}
+
+.state-badge.estado-CERRADA,
+.state-badge.estado-REALIZADA {
+  background: #e3f5e1;
+  color: #2f6b1f;
+}
+
+.state-badge.estado-DESCARTADA,
+.state-badge.estado-CANCELADA {
+  background: #f1f1f1;
+  color: #5b6b7b;
+}
+
+.detail-modal {
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px 18px;
+  margin: 0 0 12px;
+}
+
+.detail-grid dt {
+  font-family: 'Montserrat', sans-serif;
+  font-weight: 600;
+  font-size: 12px;
+  color: #5b6b7b;
+}
+
+.detail-grid dd {
+  margin: 2px 0 0;
+  font-size: 13px;
+}
+
+.detail-grid .wide,
+.form-group.wide {
+  grid-column: 1 / -1;
+}
+
+.detail-section {
+  border-top: 1px solid #e3e8f0;
+  padding-top: 10px;
+  margin-bottom: 12px;
+}
+
+.detail-section h3 {
+  margin: 0 0 8px;
+  font-family: 'Montserrat', sans-serif;
+  font-weight: 600;
+  font-size: 14px;
+  color: #1f2a36;
+}
+
+.detail-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.textarea-field {
+  resize: vertical;
+  min-height: 60px;
+  padding-right: 12px !important;
+}
+
+.form-actions.wrap {
+  flex-wrap: wrap;
+}
+
+.btn-secondary {
+  border-radius: 8px;
+  border: 1px solid #b9c3d1;
+  padding: 8px 16px;
+  background: #ffffff;
+  font-family: 'Montserrat', sans-serif;
+  font-weight: 600;
+  font-size: 13px;
+  color: #1f2a36;
+  cursor: pointer;
+}
+
+.btn-secondary:hover {
+  background: #f1f5fb;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}

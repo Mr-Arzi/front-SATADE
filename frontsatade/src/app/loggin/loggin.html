@@ -1,0 +1,63 @@
+<div class="satade-bg">
+  <div class="login-card">
+    <div class="login-logo">
+      <!-- Cambia la ruta al logo principal -->
+      <img src="satadelogocolor.png" alt="Logo SATADE">
+    </div>
+
+    <h1 class="app-name">SATADE</h1>
+
+    <form class="login-form" (submit)="$event.preventDefault(); iniciarSesion()">
+      <div class="input-group">
+        <input
+          type="email"
+          placeholder="Correo institucional"
+          class="input-field"
+          [(ngModel)]="correo"
+          name="correo"
+        >
+      </div>
+
+      <div class="input-group password-group">
+        <input
+          [type]="mostrarContrasena ? 'text' : 'password'"
+          placeholder="Contraseña"
+          class="input-field password-field"
+          [(ngModel)]="contrasena"
+          name="contrasena"
+          autocomplete="current-password"
+        >
+        <button
+          type="button"
+          class="password-icon"
+          [class.activo]="mostrarContrasena"
+          (click)="mostrarContrasena = !mostrarContrasena"
+          [attr.aria-label]="mostrarContrasena ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+          [attr.aria-pressed]="mostrarContrasena"
+          [title]="mostrarContrasena ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+        >👁</button>
+      </div>
+
+      <button type="submit" class="btn-login" [disabled]="cargando">
+        Iniciar Sesión
+      </button>
+
+      <p class="login-error" *ngIf="error">{{ error }}</p>
+      
+
+      <button type="button" class="forgot-password" (click)="mostrarAyudaContrasena = !mostrarAyudaContrasena"
+              [attr.aria-expanded]="mostrarAyudaContrasena">
+        ¿Olvidaste tu contraseña?
+      </button>
+      <p class="forgot-help" *ngIf="mostrarAyudaContrasena">
+        Solicita al administrador de SATADE que restablezca tu contraseña.
+      </p>
+    </form>
+  </div>
+
+  <div class="brand-corner">
+    <!-- Cambia la ruta al logo pequeño -->
+    <img src="satadelogoblanco.png" alt="Logo SATADE pequeño">
+    <span>SATADE</span>
+  </div>
+</div>
